@@ -1,0 +1,1414 @@
+/*!
+ * SAJU. — app.js
+ * UI, i18n (EN / KO), Saju result renderer, share-card canvas, tarot draw,
+ * early-access modal, and local metrics. No dependencies, no network calls.
+ */
+(function () {
+  'use strict';
+
+  var cfg = window.SAJU_CONFIG;
+  var E = window.SajuEngine;
+  var TAROT = window.TarotData;
+
+  /* ------------------------------------------------------------------ */
+  /*  Tiny DOM helpers                                                     */
+  /* ------------------------------------------------------------------ */
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
+  function store(key, val) { try { if (val === undefined) return localStorage.getItem(key); localStorage.setItem(key, typeof val === 'string' ? val : JSON.stringify(val)); } catch (e) { return null; } }
+  function storeJson(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } }
+  function prefersReducedMotion() { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+
+  /* ------------------------------------------------------------------ */
+  /*  State                                                                */
+  /* ------------------------------------------------------------------ */
+  var state = {
+    lang: store(cfg.langStorageKey) || 'en',
+    saju: null,
+    tarot: { picks: [], done: false },
+    modalOpen: false
+  };
+  if (state.lang !== 'ko' && state.lang !== 'en') state.lang = 'en';
+
+  var MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  /* Tarot elements (air/fire/water/earth) → colour + five-element resonance */
+  var TAROT_EL = {
+    fire:  { en: 'Fire',  ko: '불',   color: '#f28c6f', five: 'fire' },
+    water: { en: 'Water', ko: '물',   color: '#88b7ea', five: 'water' },
+    earth: { en: 'Earth', ko: '흙',   color: '#e2b673', five: 'earth' },
+    air:   { en: 'Air',   ko: '바람', color: '#ebe6f8', five: 'metal' }
+  };
+  function tarotEl(el) { return TAROT_EL[el] || TAROT_EL.air; }
+  function tarotElName(el) { var m = tarotEl(el); return state.lang === 'ko' ? m.ko : m.en; }
+
+  function L(obj) { if (!obj) return ''; return obj[state.lang] != null ? obj[state.lang] : obj.en; }
+  function elName(el) { return state.lang === 'ko' ? E.ELEMENTS[el].ko : E.ELEMENTS[el].en; }
+  function elFull(el) { return state.lang === 'ko' ? E.ELEMENTS[el].ko + ' ' + E.ELEMENTS[el].hanja : E.ELEMENTS[el].en; }
+  function polLabel(p) { return p === 'yang' ? (state.lang === 'ko' ? '양(陽)' : 'Yang') : (state.lang === 'ko' ? '음(陰)' : 'Yin'); }
+  function animalOf(branchIdx) { return state.lang === 'ko' ? E.BRANCHES[branchIdx].animalKo : E.BRANCHES[branchIdx].animal; }
+  function stemRom(s) { return state.lang === 'ko' ? s.ko : s.rom; }
+  function branchRom(b) { return state.lang === 'ko' ? b.ko : b.rom; }
+  function fmtDate(inp, lang) {
+    lang = lang || state.lang;
+    if (lang === 'ko') return inp.year + '년 ' + inp.month + '월 ' + inp.day + '일';
+    return inp.day + ' ' + MONTHS_EN[inp.month - 1] + ' ' + inp.year;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  i18n                                                                 */
+  /* ------------------------------------------------------------------ */
+  var I18N = {
+    en: {
+      'nav.how': 'How it works', 'nav.saju': 'Saju', 'nav.tarot': 'Tarot', 'nav.cta': 'Start reading',
+      'hero.eyebrow': 'Korean Four Pillars · Tarot',
+      'hero.h1': 'Your birth, written in <em>four pillars</em>.',
+      'hero.sub': 'Korean Four Pillars of Destiny (Saju) + Tarot, instantly decoded. Enter your birth — get your element balance, core archetype and 2027 forecast in three seconds.',
+      'hero.cta1': 'Decode my pillars', 'hero.cta2': 'Draw today’s tarot',
+      'hero.meta1': 'Free core reading', 'hero.meta2': 'No sign-up', 'hero.meta3': 'EN · 한국어',
+      'hero.charm1': '2027 · 丁未', 'hero.charm2': 'Year of the Fire Goat',
+      'how.eyebrow': 'The method', 'how.title': 'Three steps to <em>your chart</em>.',
+      'how.sub': 'Real Saju math — solar terms, sixty-day cycle, five-element balance — running entirely in your browser. Nothing to install, nothing to sign up for.',
+      'how.s1t': 'Enter your birth', 'how.s1d': 'Date, time and gender. We use the solar calendar and Korea Standard Time. Don’t know your hour? We’ll read three pillars instead of four.',
+      'how.s2t': 'Read your four pillars', 'how.s2d': 'Year, month, day and hour — each a pair of Heavenly Stem and Earthly Branch, with your Five Element balance and core archetype.',
+      'how.s3t': 'Draw & share', 'how.s3d': 'A three-card tarot pull tied to your elements, then save a story-ready result card for Instagram, X or Threads.',
+      'saju.eyebrow': 'Step 01 — Saju', 'saju.title': 'Enter your <em>birth details</em>.',
+      'saju.sub': 'Solar (Gregorian) calendar · Asia/Seoul time. Your data never leaves this browser.',
+      'form.year': 'Year', 'form.month': 'Month', 'form.day': 'Day', 'form.hour': 'Birth time',
+      'form.phYear': 'Year', 'form.phMonth': 'Month', 'form.phDay': 'Day',
+      'form.hourUnknownOpt': 'I don’t know my birth time (3 pillars)',
+      'form.gender': 'Gender', 'form.genderNote': 'optional', 'form.female': 'Female', 'form.male': 'Male', 'form.none': 'Prefer not to say',
+      'form.submit': 'Reveal my four pillars', 'form.privacy': 'No email, no sign-up. Calculated locally in your browser.',
+      'form.errDate': 'Please choose your birth year, month and day.',
+      'form.errFuture': 'That date is in the future — please check the year.',
+      'form.errInvalid': 'That date doesn’t exist — please check the day.',
+      'result.eyebrow': 'Your four pillars', 'result.dayMaster': 'Day Master',
+      'result.unknownHour': 'Hour unknown', 'result.unknownHourShort': '3-pillar reading',
+      'result.pYear': 'Year', 'result.pMonth': 'Month', 'result.pDay': 'Day', 'result.pHour': 'Hour',
+      'result.balanceEyebrow': 'Five elements', 'result.balanceTitle': 'Five Element Balance',
+      'result.balanceSub': 'Counting your eight characters — six if the hour is unknown.',
+      'result.archetypeEyebrow': 'Core archetype', 'result.inLove': 'In love', 'result.atWork': 'At work',
+      'result.fcEyebrow': '2027 forecast teaser', 'result.fcTitle': 'Year of the Fire Goat', 'result.fcHanja': '丁未',
+      'result.fcWord': 'Your word for 2027', 'result.fcCareer': 'Career', 'result.fcLove': 'Love', 'result.fcWealth': 'Wealth', 'result.fcLucky': 'Lucky',
+      'result.luckyColor': 'Lucky color', 'result.luckyDir': 'Lucky direction', 'result.luckyEl': 'Key element',
+      'result.godsLabel': '2027 energy for your Day Master',
+      'result.shareBtn': 'Save share card (PNG)', 'result.shareBusy': 'Drawing your card…', 'result.shareDone': 'Share card saved — post it and tag #SAJU.',
+      'result.tarotCta': 'Draw today’s tarot', 'result.bornPrefix': 'Born',
+      'result.str.weak': 'Gentle chart', 'result.str.balanced': 'Balanced chart', 'result.str.strong': 'Strong chart',
+      'result.bal.weak_support': 'Bring in {el} to steady your Day Master (support {ratio}%).',
+      'result.bal.strong_release': 'Your Day Master is strong (support {ratio}%). Release the extra energy through {el}.',
+      'result.bal.fill_gap': 'Your chart sits near balance — {el} is the element it quietly asks for.',
+      'result.lead': '{dom} leads at {pct}%{second}.',
+      'result.leadSolo': '{dom} dominates your chart at {pct}%.',
+      'result.second': ', followed by {el} ({pct}%)',
+      'result.gap': ' {list} is completely absent — a quiet gap to fill.',
+      'result.nogap': 'All five elements are present — a rare, balanced chart.',
+      'result.relCombine': '六合', 'result.relClash': '冲', 'result.relPunish': '刑', 'result.relTrine': '三合', 'result.relHalf': '半合', 'result.relStem': '天干合',
+      'premium.eyebrow': 'Full report', 'premium.title': 'The rest of your chart, unlocked.',
+      'premium.sub': 'Everything the free reading keeps in the shadows — written for your exact Day Master and 2027 丁未.',
+      'premium.c1t': 'Full 2027 Wealth & Career Deep Report', 'premium.c1d': 'Quarter-by-quarter windows, your wealth element, and the three decisions that matter in 2027.',
+      'premium.c2t': 'Love Compatibility', 'premium.c2d': 'How your Day Master pairs with all ten types — and who you’re here to learn from.',
+      'premium.c3t': '12-Month Timeline', 'premium.c3d': 'Every month of 2027 mapped to your pillars: launch, rest, negotiate, commit.',
+      'premium.locked': 'Premium', 'premium.fine': 'One-time · No subscription · Early-access preview',
+      'premium.note': 'Payment isn’t live yet — early users join the waitlist.',
+      'premium.unlock': 'Unlock Full Report — $2.99',
+      'premium.prev1a': 'Q1 · A quiet raise arrives in March — ask for it in writing, not in a meeting.', 'premium.prev1b': 'Q2 · May brings a rival offer. Compare the equity, not the salary.', 'premium.prev1c': 'Q3 · September is your negotiation month. Name the number first.',
+      'premium.prev2a': 'Your {glyph} Day Master pairs most naturally with the 己 and 丙 types…', 'premium.prev2b': 'The 午未 bond hints at a relationship that starts in early summer…', 'premium.prev2c': 'Watch for a 子-type partner who sharpens your steadiness…',
+      'premium.prev3a': 'Jan · Rest. Protect the energy you’ll spend later.', 'premium.prev3b': 'Apr · Launch. Your ideas are unusually loud this year.', 'premium.prev3c': 'Aug · Negotiate. The terms tilt in your favor.',
+      'tarot.eyebrow': 'Step 02 — Tarot', 'tarot.title': 'Draw <em>three cards</em>.',
+      'tarot.sub': 'Past · Present · Next. Tap three face-down cards, then watch them turn.',
+      'tarot.past': 'Past', 'tarot.present': 'Present', 'tarot.next': 'Next',
+      'tarot.pickDefault': 'Pick 3 cards from the deck', 'tarot.pickN': '{n} more to pick — or reshuffle if the deck feels wrong.',
+      'tarot.tapHint': 'Tap a card below', 'tarot.again': 'Shuffle & draw again', 'tarot.upright': 'Upright', 'tarot.reversed': 'Reversed',
+      'tarot.whisperEyebrow': 'Element whisper', 'tarot.readEyebrow': 'Your reading', 'tarot.deckAria': 'Face-down tarot card {n}',
+      'tarot.thread': 'Today’s thread: {a} → {b} → {c}. Let {next} be your compass.',
+      'tarot.threadEmpty': 'Create your Saju above to tie this reading to your five elements.',
+      'tarot.w.same': 'Your chart is asking for {need} — and {cardName} carries {card} right back to you. Today the deck agrees with your pillars.',
+      'tarot.w.feeds': '{cardName} carries {card} energy, which feeds the {need} your chart is asking for. A supportive day — say yes to the small opening.',
+      'tarot.w.draws': 'Your chart’s {need} is what {cardName} draws from. You already hold what today’s card is asking for.',
+      'tarot.w.pressure': '{cardName}’s {card} presses on the {need} your chart wants. A friction that sharpens — don’t take the shortcut.',
+      'tarot.w.shapes': 'Your {need} energy is shaping {cardName}’s {card}. You’re the one steering today — act, don’t wait.',
+      'modal.badge': 'Early access', 'modal.title': 'Full reports are almost here.',
+      'modal.body': 'Payment isn’t live yet. Leave your email and we’ll send your invite the moment the $2.99 full report opens — waitlist members get 50% off at launch.',
+      'modal.ph': 'you@email.com', 'modal.submit': 'Join the waitlist', 'modal.skip': 'Maybe later', 'modal.sending': 'Joining…',
+      'modal.successTitle': 'You’re on the list.', 'modal.successBody': 'We’ll write to you the moment it’s live.',
+      'modal.successLocal': 'You’re on the list — saved on this device for now (waitlist sync isn’t connected yet).',
+      'modal.errEmail': 'Please enter a valid email address.', 'modal.errSend': 'Couldn’t reach the waitlist. Try again in a moment.',
+      'footer.tagline': 'Korean Four Pillars of Destiny + Tarot, instantly decoded.',
+      'footer.disclaimer': 'For reflection and entertainment only — not medical, legal or financial advice.',
+      'footer.metrics': 'Local metrics', 'footer.version': 'v0.1 · 7-day experiment',
+      'metrics.title': 'Local metrics — this browser', 'metrics.sub': 'Everything is stored in localStorage only. Use these numbers during the 7-day test.',
+      'metrics.reset': 'Reset counters', 'metrics.close': 'Close', 'metrics.visits': 'Page views', 'metrics.gen': 'Saju generated', 'metrics.tarot': 'Tarot readings',
+      'metrics.share': 'Share cards saved', 'metrics.paywall': 'Paywall seen', 'metrics.unlock': 'Unlock clicks', 'metrics.waitlist': 'Waitlist sign-ups',
+      'metrics.rateUnlock': 'Unlock click rate', 'metrics.rateWaitlist': 'Waitlist rate',
+      'toast.metricsReset': 'Local metrics cleared.',
+      'toast.copied': 'Copied.', 'toast.restored': 'Welcome back — your last reading is still here.'
+    },
+    ko: {
+      'nav.how': '이용 방법', 'nav.saju': '사주', 'nav.tarot': '타로', 'nav.cta': '사주 보기',
+      'hero.eyebrow': '한국 사주 · 타로',
+      'hero.h1': '당신의 생일을,<br><em>네 기둥</em>으로<br>읽습니다.',
+      'hero.sub': '한국 사주팔자와 타로를 단 몇 초 만에 해독합니다. 생년월일만 넣으면 오행 밸런스, 핵심 아키타입, 2027년 운세까지 한 번에.',
+      'hero.cta1': '내 사주 열기', 'hero.cta2': '오늘의 타로 뽑기',
+      'hero.meta1': '핵심 리딩 무료', 'hero.meta2': '가입 없음', 'hero.meta3': 'EN · 한국어',
+      'hero.charm1': '2027 · 丁未', 'hero.charm2': '붉은 양의 해',
+      'how.eyebrow': '방식', 'how.title': '세 단계면 <em>충분합니다</em>.',
+      'how.sub': '절기·60갑자·오행 밸런스까지, 진짜 사주 계산을 브라우저 안에서 그대로 실행합니다. 설치도 가입도 없습니다.',
+      'how.s1t': '생년월일 입력', 'how.s1d': '양력 날짜, 태어난 시각, 성별. 한국 표준시 기준입니다. 시각을 모르면 시주를 빼고 세 기둥만 읽습니다.',
+      'how.s2t': '네 기둥 읽기', 'how.s2d': '년주·월주·일주·시주 — 천간과 지지의 짝, 오행 밸런스, 그리고 당신의 핵심 아키타입까지.',
+      'how.s3t': '뽑고 공유하기', 'how.s3d': '오행과 이어지는 타로 3장을 뽑고, 인스타 스토리·X·스레드에 바로 올릴 수 있는 결과 카드를 저장하세요.',
+      'saju.eyebrow': 'STEP 01 — 사주', 'saju.title': '<em>생년월일</em>을 입력하세요.',
+      'saju.sub': '양력 기준 · 한국 표준시. 입력한 정보는 브라우저 밖으로 나가지 않습니다.',
+      'form.year': '년', 'form.month': '월', 'form.day': '일', 'form.hour': '태어난 시각',
+      'form.phYear': '년도', 'form.phMonth': '월', 'form.phDay': '일',
+      'form.hourUnknownOpt': '태어난 시각을 몰라요 (세 기둥으로 보기)',
+      'form.gender': '성별', 'form.genderNote': '선택', 'form.female': '여성', 'form.male': '남성', 'form.none': '밝히지 않음',
+      'form.submit': '내 사주 확인하기', 'form.privacy': '이메일도, 가입도 필요 없습니다. 브라우저에서 바로 계산됩니다.',
+      'form.errDate': '생년월일(년·월·일)을 모두 선택해 주세요.',
+      'form.errFuture': '미래 날짜입니다. 연도를 확인해 주세요.',
+      'form.errInvalid': '존재하지 않는 날짜입니다. 일자를 확인해 주세요.',
+      'result.eyebrow': '당신의 사주', 'result.dayMaster': '일간',
+      'result.unknownHour': '시각 모름', 'result.unknownHourShort': '세 기둥 리딩',
+      'result.pYear': '년주', 'result.pMonth': '월주', 'result.pDay': '일주', 'result.pHour': '시주',
+      'result.balanceEyebrow': '오행', 'result.balanceTitle': '오행 밸런스',
+      'result.balanceSub': '여덟 글자(시각을 모르면 여섯 글자)를 셉니다.',
+      'result.archetypeEyebrow': '핵심 아키타입', 'result.inLove': '연애에서', 'result.atWork': '일에 있어서',
+      'result.fcEyebrow': '2027 신년 운세', 'result.fcTitle': '붉은 양의 해', 'result.fcHanja': '丁未',
+      'result.fcWord': '2027년의 키워드', 'result.fcCareer': '커리어', 'result.fcLove': '연애', 'result.fcWealth': '재물', 'result.fcLucky': '행운',
+      'result.luckyColor': '행운의 색', 'result.luckyDir': '행운의 방향', 'result.luckyEl': '보완 요소',
+      'result.godsLabel': '일간에 들어오는 2027년 기운',
+      'result.shareBtn': '공유 카드 저장 (PNG)', 'result.shareBusy': '카드를 그리는 중…', 'result.shareDone': '공유 카드를 저장했어요. 올리고 #SAJU 태그를 달아보세요.',
+      'result.tarotCta': '오늘의 타로 보기', 'result.bornPrefix': '출생',
+      'result.str.weak': '유연한 사주', 'result.str.balanced': '균형 사주', 'result.str.strong': '강한 사주',
+      'result.bal.weak_support': '일간의 힘이 단단하지 않아요(지지 {ratio}%). {el} 기운으로 중심을 잡아 주면 좋습니다.',
+      'result.bal.strong_release': '일간의 기운이 강합니다(지지 {ratio}%). {el} 기운으로 남는 에너지를 풀어내세요.',
+      'result.bal.fill_gap': '사주가 균형에 가깝습니다. 조용히 부족한 것은 {el} 기운입니다.',
+      'result.lead': '{dom} 기운이 {pct}%로 가장 강하고{second}.',
+      'result.leadSolo': '{dom} 기운이 {pct}%로 사주를 가득 채우고 있습니다.',
+      'result.second': ', {el}({pct}%)가 뒤를 받칩니다',
+      'result.gap': ' {list} 기운은 아예 없습니다. 조용히 채워 볼 빈칸입니다.',
+      'result.nogap': ' 오행이 모두 있어 드문 균형형입니다.',
+      'result.relCombine': '육합', 'result.relClash': '충', 'result.relPunish': '형', 'result.relTrine': '삼합', 'result.relHalf': '반합', 'result.relStem': '천간합',
+      'premium.eyebrow': '전체 리포트', 'premium.title': '사주판의 나머지를 열어보세요.',
+      'premium.sub': '무료 리딩이 가려 놓은 나머지 — 당신의 일간과 2027 정미(丁未)에 맞춰 쓴 심층 리포트.',
+      'premium.c1t': '2027 재물·커리어 심층 리포트', 'premium.c1d': '분기별 기회 창, 재물 오행, 2027년에 진짜 중요한 세 가지 결정.',
+      'premium.c2t': '연애 궁합', 'premium.c2d': '열 가지 일간과의 궁합 — 그리고 당신이 배우러 온 사람.',
+      'premium.c3t': '12개월 타임라인', 'premium.c3d': '2027년의 모든 달을 사주에 맞춰: 시작, 휴식, 협상, 확정.',
+      'premium.locked': '프리미엄', 'premium.fine': '1회 결제 · 구독 없음 · 얼리 액세스 미리보기',
+      'premium.note': '결제는 아직 열리지 않았습니다 — 얼리 액세스 대기 명단에 오르세요.',
+      'premium.unlock': '전체 리포트 열기 — $2.99',
+      'premium.prev1a': '1분기 · 3월에 조용한 연봉 인상이 찾아옵니다. 회의가 아니라 문서로 요청하세요.', 'premium.prev1b': '2분기 · 5월에는 경쟁 제안이 옵니다. 연봉보다 지분을 비교하세요.', 'premium.prev1c': '3분기 · 9월이 협상의 달입니다. 숫자를 먼저 말하세요.',
+      'premium.prev2a': '{glyph} 일간은 己·丙 일간과 가장 자연스럽게 맞물립니다…', 'premium.prev2b': '오미(午未)의 합은 초여름에 시작되는 인연을 암시합니다…', 'premium.prev2c': '당신의 단단함을 날카롭게 해 줄 子 일간을 눈여겨보세요…',
+      'premium.prev3a': '1월 · 쉼. 나중에 쓸 기운을 지키세요.', 'premium.prev3b': '4월 · 시작. 올해는 당신의 아이디어가 유난히 큰 소리를 냅니다.', 'premium.prev3c': '8월 · 협상. 조건이 당신 쪽으로 기웁니다.',
+      'tarot.eyebrow': 'STEP 02 — 타로', 'tarot.title': '<em>카드 세 장</em>을 뽑아보세요.',
+      'tarot.sub': '과거 · 현재 · 다음. 뒤집힌 카드 세 장을 고르면 차례로 뒤집힙니다.',
+      'tarot.past': '과거', 'tarot.present': '현재', 'tarot.next': '다음',
+      'tarot.pickDefault': '덱에서 카드 3장을 고르세요', 'tarot.pickN': '{n}장 남았습니다 — 마음에 걸리면 다시 섞어도 좋아요.',
+      'tarot.tapHint': '아래 카드를 탭하세요', 'tarot.again': '다시 섞고 뽑기', 'tarot.upright': '정방향', 'tarot.reversed': '역방향',
+      'tarot.whisperEyebrow': '오행 한 줄', 'tarot.readEyebrow': '오늘의 리딩', 'tarot.deckAria': '뒤집힌 타로 카드 {n}',
+      'tarot.thread': '오늘의 실: {a} → {b} → {c}. {next}을(를) 나침반 삼으세요.',
+      'tarot.threadEmpty': '위에서 사주를 만들면 오늘의 카드를 오행과 연결해 드립니다.',
+      'tarot.w.same': '사주가 원하는 {need} 기운을 {cardName}가 {card}로 그대로 비춰 줍니다. 오늘 덱은 당신의 사주와 같은 방향을 가리킵니다.',
+      'tarot.w.feeds': '{cardName}의 {card} 기운이 사주가 찾는 {need}를 북돋웁니다. 작은 기회에 ‘예’라고 답하기 좋은 날입니다.',
+      'tarot.w.draws': '사주의 {need} 기운이 {cardName}가 끌어다 쓰는 힘입니다. 오늘 카드가 묻는 것을 이미 가지고 있습니다.',
+      'tarot.w.pressure': '{cardName}의 {card} 기운이 사주가 원하는 {need}를 누릅니다. 날카로워지는 마찰 — 지름길은 피하세요.',
+      'tarot.w.shapes': '사주의 {need} 기운이 {cardName}의 {card}를 다스립니다. 오늘은 당신이 방향을 쥐고 있습니다. 기다리지 말고 움직이세요.',
+      'modal.badge': '얼리 액세스', 'modal.title': '전체 리포트가 곧 열립니다.',
+      'modal.body': '결제는 아직 준비 중입니다. 이메일을 남겨주시면 $2.99 전체 리포트가 열리는 순간 초대해 드릴게요. 대기 명단 참여자는 오픈 시 50% 할인됩니다.',
+      'modal.ph': 'you@email.com', 'modal.submit': '대기 명단 참여하기', 'modal.skip': '나중에', 'modal.sending': '등록 중…',
+      'modal.successTitle': '명단에 올랐습니다.', 'modal.successBody': '리포트가 열리는 순간 이메일로 알려드릴게요.',
+      'modal.successLocal': '명단에 올랐습니다 — 지금은 이 기기에만 저장됩니다(웨이트리스트 연동 전).',
+      'modal.errEmail': '올바른 이메일 주소를 입력해 주세요.', 'modal.errSend': '웨이트리스트에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+      'footer.tagline': '한국 사주팔자와 타로를 단 몇 초 만에 해독합니다.',
+      'footer.disclaimer': '재미와 성찰을 위한 콘텐츠이며 의학·법률·재무 자문이 아닙니다.',
+      'footer.metrics': '로컬 지표', 'footer.version': 'v0.1 · 7일 실험',
+      'metrics.title': '로컬 지표 — 이 브라우저', 'metrics.sub': '모든 수치는 이 브라우저의 localStorage에만 저장됩니다. 7일 테스트 동안 이 숫자를 보세요.',
+      'metrics.reset': '카운터 초기화', 'metrics.close': '닫기', 'metrics.visits': '페이지 방문', 'metrics.gen': '사주 생성', 'metrics.tarot': '타로 리딩',
+      'metrics.share': '공유 카드 저장', 'metrics.paywall': '페이월 노출', 'metrics.unlock': '언락 클릭', 'metrics.waitlist': '웨이트리스트 등록',
+      'metrics.rateUnlock': '언락 클릭률', 'metrics.rateWaitlist': '웨이트리스트 전환율',
+      'toast.metricsReset': '로컬 지표를 초기화했습니다.',
+      'toast.copied': '복사했습니다.', 'toast.restored': '다시 오셨네요 — 지난 리딩이 그대로 남아 있습니다.'
+    }
+  };
+
+  function t(key, vars) {
+    var dict = I18N[state.lang] || I18N.en;
+    var s = dict[key] != null ? dict[key] : (I18N.en[key] != null ? I18N.en[key] : key);
+    if (vars) {
+      Object.keys(vars).forEach(function (k) { s = s.split('{' + k + '}').join(vars[k]); });
+    }
+    return s;
+  }
+
+  function applyStaticI18n() {
+    document.documentElement.lang = state.lang;
+    document.body.classList.toggle('lang-ko', state.lang === 'ko');
+    $$('[data-i18n]').forEach(function (el) { el.innerHTML = t(el.getAttribute('data-i18n')); });
+    $$('[data-i18n-placeholder]').forEach(function (el) { el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder'))); });
+    $$('[data-i18n-aria-label]').forEach(function (el) { el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria-label'))); });
+    $$('.lang-btn').forEach(function (b) {
+      var on = b.getAttribute('data-lang') === state.lang;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    document.title = state.lang === 'ko'
+      ? 'SAJU. — 한국 사주와 타로, 단 몇 초 만에'
+      : 'SAJU. — Korean Four Pillars & Tarot, instantly decoded';
+    var md = document.querySelector('meta[name="description"]');
+    if (md) md.setAttribute('content', state.lang === 'ko'
+      ? '사주팔자(사주)와 타로 3장을 무료로 즉시 해독합니다. 오행 밸런스, 일간 아키타입, 2027년 운세까지.'
+      : 'Korean Four Pillars of Destiny (Saju) and a three-card tarot reading, decoded instantly. Free five-element balance, day-master archetype and 2027 forecast.');
+  }
+
+  function setLang(lang, silent) {
+    if (lang !== 'en' && lang !== 'ko') return;
+    if (state.lang === lang) return;
+    state.lang = lang;
+    store(cfg.langStorageKey, lang);
+    applyStaticI18n();
+    populateHourOptions();
+    if (!silent) track('lang_toggle', { to: lang });
+    // Re-render dynamic areas in the new language
+    if (state.saju) renderSaju(state.saju, { keepScroll: true });
+    if (state.tarot.picks.length) renderTarotReadings();
+    updateModalTexts();
+    updateMetricsDrawer();
+    updatePickHint();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Metrics (local only)                                                 */
+  /* ------------------------------------------------------------------ */
+  function loadMetrics() {
+    var m = storeJson(cfg.metricsKey);
+    if (!m || typeof m !== 'object') m = { v: 1, startedAt: Date.now(), counts: {}, events: [] };
+    if (!m.counts) m.counts = {};
+    if (!m.events) m.events = [];
+    return m;
+  }
+  function track(name, meta) {
+    try {
+      var m = loadMetrics();
+      m.counts[name] = (m.counts[name] || 0) + 1;
+      m.events.push({ t: Date.now(), name: name, meta: meta || null });
+      if (m.events.length > cfg.maxEventLog) m.events = m.events.slice(-cfg.maxEventLog);
+      m.lastSeen = Date.now();
+      localStorage.setItem(cfg.metricsKey, JSON.stringify(m));
+    } catch (e) { /* private mode etc. */ }
+    updateMetricsDrawer();
+  }
+  window.sajuMetrics = function () { return loadMetrics(); };
+
+  var METRIC_ROWS = [
+    ['page_view', 'metrics.visits'], ['saju_generate', 'metrics.gen'], ['tarot_draw', 'metrics.tarot'],
+    ['share_download', 'metrics.share'], ['paywall_view', 'metrics.paywall'],
+    ['unlock_click', 'metrics.unlock'], ['waitlist_submit', 'metrics.waitlist']
+  ];
+
+  function updateMetricsDrawer() {
+    var list = $('#metrics-list');
+    if (!list) return;
+    var m = loadMetrics();
+    var html = METRIC_ROWS.map(function (row) {
+      return '<div class="metric-row"><span>' + esc(t(row[1])) + '</span><b>' + (m.counts[row[0]] || 0) + '</b></div>';
+    }).join('');
+    var gen = m.counts.saju_generate || 0;
+    var rate = function (a, b) { return b ? Math.round((a / b) * 1000) / 10 + '%' : '—'; };
+    html += '<div class="metric-row metric-row--rate"><span>' + esc(t('metrics.rateUnlock')) + '</span><b>' + rate(m.counts.unlock_click || 0, m.counts.paywall_view || 0) + '</b></div>';
+    html += '<div class="metric-row metric-row--rate"><span>' + esc(t('metrics.rateWaitlist')) + '</span><b>' + rate(m.counts.waitlist_submit || 0, gen) + '</b></div>';
+    list.innerHTML = html;
+  }
+
+  $('#metrics-btn') && $('#metrics-btn').addEventListener('click', function () {
+    var d = $('#metrics-drawer');
+    d.hidden = false;
+    updateMetricsDrawer();
+    $('#metrics-close') && $('#metrics-close').focus();
+  });
+  $('#metrics-close') && $('#metrics-close').addEventListener('click', function () { $('#metrics-drawer').hidden = true; });
+  $('#metrics-close-2') && $('#metrics-close-2').addEventListener('click', function () { $('#metrics-drawer').hidden = true; });
+  $('#metrics-reset') && $('#metrics-reset').addEventListener('click', function () {
+    try { localStorage.removeItem(cfg.metricsKey); } catch (e) {}
+    updateMetricsDrawer();
+    showToast(t('toast.metricsReset'));
+  });
+  document.addEventListener('click', function (e) {
+    var d = $('#metrics-drawer');
+    if (d && !d.hidden && e.target === d) d.hidden = true;
+  });
+
+  /* ------------------------------------------------------------------ */
+  /*  Toast                                                                */
+  /* ------------------------------------------------------------------ */
+  var toastTimer = null;
+  function showToast(msg) {
+    var el = $('#toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('is-show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('is-show'); }, 3200);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Reveal on scroll + header                                            */
+  /* ------------------------------------------------------------------ */
+  var revealObserver = null;
+  function initReveal() {
+    if (!('IntersectionObserver' in window)) { $$('.reveal').forEach(function (el) { el.classList.add('is-in'); }); return; }
+    if (!revealObserver) {
+      revealObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (en.isIntersecting) { en.target.classList.add('is-in'); revealObserver.unobserve(en.target); }
+        });
+      }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    }
+    $$('.reveal:not(.is-in)').forEach(function (el) { revealObserver.observe(el); });
+  }
+
+  var headerEl = null;
+  function onScroll() {
+    if (!headerEl) headerEl = $('#site-header');
+    if (headerEl) headerEl.classList.toggle('is-scrolled', window.scrollY > 24);
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+
+  /* ------------------------------------------------------------------ */
+  /*  Form                                                                 */
+  /* ------------------------------------------------------------------ */
+  var formInitDone = false;
+  function fillSelect(sel, items) {
+    if (!sel) return;
+    var cur = sel.value;
+    sel.innerHTML = items.map(function (it) { return '<option value="' + esc(it[0]) + '">' + esc(it[1]) + '</option>'; }).join('');
+    if (cur) sel.value = cur;
+  }
+
+  function populateDayOptions() {
+    var y = Number($('#f-year').value), m = Number($('#f-month').value);
+    var daySel = $('#f-day');
+    var cur = daySel.value;
+    var max = (y && m) ? new Date(Date.UTC(y, m, 0)).getUTCDate() : 31;
+    var items = [['', t('form.phDay')]];
+    for (var d = 1; d <= max; d++) items.push([String(d), String(d)]);
+    daySel.innerHTML = items.map(function (it) { return '<option value="' + esc(it[0]) + '">' + esc(it[1]) + '</option>'; }).join('');
+    if (cur && Number(cur) <= max) daySel.value = cur; else daySel.value = '';
+  }
+
+  function populateHourOptions() {
+    var sel = $('#f-hour');
+    if (!sel) return;
+    var cur = sel.value || 'unknown';
+    var items = [['unknown', t('form.hourUnknownOpt')]];
+    for (var h = 0; h < 24; h++) {
+      var b = E.BRANCHES[Math.floor(((h + 1) % 24) / 2)];
+      var label = pad2(h) + ':00 — ' + (state.lang === 'ko' ? b.ko + '시(' + b.animalKo + ')' : b.h + ' ' + b.animal + ' hour');
+      items.push([String(h), label]);
+    }
+    sel.innerHTML = items.map(function (it) { return '<option value="' + esc(it[0]) + '">' + esc(it[1]) + '</option>'; }).join('');
+    sel.value = cur;
+  }
+
+  function initForm() {
+    if (formInitDone) return;
+    formInitDone = true;
+    var now = new Date();
+    var maxYear = now.getFullYear();
+    var yearItems = [['', t('form.phYear')]];
+    for (var y = maxYear; y >= 1920; y--) yearItems.push([String(y), String(y)]);
+    fillSelect($('#f-year'), yearItems);
+    var monthItems = [['', t('form.phMonth')]];
+    for (var m = 1; m <= 12; m++) monthItems.push([String(m), state.lang === 'ko' ? m + '월' : ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m - 1]]);
+    fillSelect($('#f-month'), monthItems);
+    populateDayOptions();
+    populateHourOptions();
+
+    $('#f-year').addEventListener('change', populateDayOptions);
+    $('#f-month').addEventListener('change', populateDayOptions);
+
+    $('#saju-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      submitSaju();
+    });
+  }
+
+  function showFormError(msg) {
+    var el = $('#form-error');
+    if (!el) return;
+    if (!msg) { el.hidden = true; el.textContent = ''; return; }
+    el.textContent = msg;
+    el.hidden = false;
+  }
+
+  function submitSaju() {
+    var year = $('#f-year').value, month = $('#f-month').value, day = $('#f-day').value;
+    var hourVal = $('#f-hour').value;
+    var genderEl = $('input[name="gender"]:checked');
+    var gender = genderEl ? genderEl.value : 'none';
+    showFormError('');
+
+    if (!year || !month || !day) {
+      showFormError(t('form.errDate'));
+      if (!year) $('#f-year').focus(); else if (!month) $('#f-month').focus(); else $('#f-day').focus();
+      return;
+    }
+    var hourKnown = hourVal !== 'unknown' && hourVal !== '';
+    var input = {
+      year: Number(year), month: Number(month), day: Number(day),
+      hour: hourKnown ? Number(hourVal) : 0, hourKnown: hourKnown, gender: gender
+    };
+    // Future check (KST date)
+    var nowKst = new Date(Date.now() + E.KST_OFFSET_MS);
+    var ymd = input.year * 10000 + input.month * 100 + input.day;
+    var nowYmd = nowKst.getUTCFullYear() * 10000 + (nowKst.getUTCMonth() + 1) * 100 + nowKst.getUTCDate();
+    if (ymd > nowYmd) { showFormError(t('form.errFuture')); return; }
+    var dim = new Date(Date.UTC(input.year, input.month, 0)).getUTCDate();
+    if (input.day > dim) { showFormError(t('form.errInvalid')); return; }
+
+    var res;
+    try { res = E.computeSaju(input); }
+    catch (err) { showFormError(t('form.errInvalid')); return; }
+
+    state.saju = res;
+    store(cfg.resultStorageKey, res);
+    renderSaju(res, { scroll: true });
+    if (state.tarot.picks.length) renderTarotReadings();
+    track('saju_generate', {
+      dm: res.dayMaster, hourKnown: res.hourKnown !== false && res.input.hourKnown,
+      lang: state.lang, birthYear: res.input.year
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Saju result renderer                                                 */
+  /* ------------------------------------------------------------------ */
+  function goldifyPct(counts) {
+    var order = E.ELEMENT_ORDER;
+    var total = 0;
+    order.forEach(function (k) { total += counts[k] || 0; });
+    if (!total) total = 1;
+    var out = {};
+    order.forEach(function (k) { out[k] = Math.round(((counts[k] || 0) / total) * 100); });
+    return out;
+  }
+
+  function radarSVG(counts) {
+    var order = E.ELEMENT_ORDER;
+    var cx = 150, cy = 150, R = 84;
+    var max = 1;
+    order.forEach(function (k) { if ((counts[k] || 0) > max) max = counts[k]; });
+    function pt(i, r) {
+      var a = (-90 + i * 72) * Math.PI / 180;
+      return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+    }
+    function poly(r) {
+      return order.map(function (_, i) { var p = pt(i, r); return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    }
+    var s = '<svg class="radar" viewBox="0 0 300 300" role="img" aria-label="' + esc(t('result.balanceTitle')) + '">';
+    s += '<polygon points="' + poly(R) + '" class="radar-ring radar-ring--outer"/>';
+    [0.75, 0.5, 0.25].forEach(function (f) { s += '<polygon points="' + poly(R * f) + '" class="radar-ring"/>'; });
+    order.forEach(function (_, i) {
+      var p = pt(i, R);
+      s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + p[0].toFixed(1) + '" y2="' + p[1].toFixed(1) + '" class="radar-axis"/>';
+    });
+    var shapePts = order.map(function (k, i) {
+      var r = Math.max(((counts[k] || 0) / max) * R, counts[k] ? 7 : 0);
+      var p = pt(i, r);
+      return p[0].toFixed(1) + ',' + p[1].toFixed(1);
+    }).join(' ');
+    s += '<polygon points="' + shapePts + '" class="radar-shape"/>';
+    order.forEach(function (k, i) {
+      var r = Math.max(((counts[k] || 0) / max) * R, counts[k] ? 7 : 0);
+      var p = pt(i, r);
+      s += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + (counts[k] ? 4.2 : 2) + '" fill="' + E.ELEMENTS[k].color + '" class="radar-dot"/>';
+      var lp = pt(i, R + 27);
+      var cos = Math.cos((-90 + i * 72) * Math.PI / 180);
+      var anchor = cos > 0.25 ? 'start' : (cos < -0.25 ? 'end' : 'middle');
+      var dy = Math.sin((-90 + i * 72) * Math.PI / 180) > 0.6 ? 10 : 0;
+      s += '<text x="' + lp[0].toFixed(1) + '" y="' + (lp[1] + dy).toFixed(1) + '" text-anchor="' + anchor + '" class="radar-label">' + esc(elName(k)) + '</text>';
+    });
+    s += '</svg>';
+    return s;
+  }
+
+  function pillarCard(key, p, res, isDay, unknown) {
+    var labelKey = { year: 'result.pYear', month: 'result.pMonth', day: 'result.pDay', hour: 'result.pHour' }[key];
+    var hanjaLabel = { year: '年柱', month: '月柱', day: '日柱', hour: '時柱' }[key];
+    if (unknown) {
+      return '<article class="pillar pillar--unknown" role="listitem">' +
+        '<p class="pillar-label">' + esc(t(labelKey)) + ' <span>' + hanjaLabel + '</span></p>' +
+        '<p class="pillar-hanja pillar-q">?</p>' +
+        '<p class="pillar-rom">' + esc(t('result.unknownHourShort')) + '</p>' +
+        '<div class="pillar-rule"></div>' +
+        '<p class="pillar-hanja pillar-q">—</p>' +
+        '<p class="pillar-rom">' + esc(t('result.unknownHour')) + '</p>' +
+        '</article>';
+    }
+    var st = E.STEMS[p.stem], br = E.BRANCHES[p.branch];
+    var sc = E.ELEMENTS[st.element].color, bc = E.ELEMENTS[br.element].color;
+    return '<article class="pillar' + (isDay ? ' pillar--dm' : '') + '" role="listitem" style="--stem-c:' + sc + ';--branch-c:' + bc + '">' +
+      '<span class="pillar-bar" aria-hidden="true"></span>' +
+      '<p class="pillar-label">' + esc(t(labelKey)) + ' <span>' + hanjaLabel + '</span></p>' +
+      '<p class="pillar-hanja">' + st.h + '</p>' +
+      '<p class="pillar-rom"><i class="el-dot" style="--c:' + sc + '"></i>' + esc(stemRom(st)) + ' · ' + esc(elName(st.element)) + '</p>' +
+      '<div class="pillar-rule"></div>' +
+      '<p class="pillar-hanja">' + br.h + '</p>' +
+      '<p class="pillar-rom"><i class="el-dot" style="--c:' + bc + '"></i>' + esc(branchRom(br)) + ' · ' + esc(elName(br.element)) + ' · ' + esc(animalOf(p.branch)) + '</p>' +
+      (isDay ? '<span class="pillar-badge">' + esc(t('result.dayMaster')) + '</span>' : '') +
+      '</article>';
+  }
+
+  function buildBalanceText(res) {
+    var pct = goldifyPct(res.elements);
+    var order = E.ELEMENT_ORDER.slice().sort(function (a, b) { return (res.elements[b] || 0) - (res.elements[a] || 0); });
+    var dom = order[0], second = order[1];
+    var secondTxt = res.elements[second] > 0
+      ? t('result.second', { el: elName(second), pct: pct[second] })
+      : '';
+    var lead = res.elements[second] > 0
+      ? t('result.lead', { dom: elName(dom), pct: pct[dom], second: secondTxt })
+      : t('result.leadSolo', { dom: elName(dom), pct: pct[dom] });
+    var missing = E.ELEMENT_ORDER.filter(function (k) { return (res.elements[k] || 0) === 0; });
+    var gap = missing.length
+      ? t('result.gap', { list: missing.map(elName).join(', ') })
+      : t('result.nogap');
+    var bal = t('result.bal.' + res.balanceReason, { el: elName(res.balanceElement), ratio: res.strengthRatio });
+    return { pct: pct, lead: lead + gap, bal: bal };
+  }
+
+  function premiumCard(titleKey, descKey, previewKeys, glyph) {
+    var lines = previewKeys.map(function (k) {
+      return '<p>' + esc(t(k).split('{glyph}').join(glyph)) + '</p>';
+    }).join('');
+    return '<article class="locked reveal">' +
+      '<div class="locked-head"><span class="locked-tag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="4.5" y="11" width="15" height="9.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="15.8" r="1.4" fill="currentColor"/></svg>' + esc(t('premium.locked')) + '</span>' +
+      '<h3>' + esc(t(titleKey)) + '</h3><p class="locked-desc">' + esc(t(descKey)) + '</p></div>' +
+      '<div class="locked-blur" aria-hidden="true">' + lines + '</div>' +
+      '<div class="locked-fade" aria-hidden="true"></div>' +
+      '</article>';
+  }
+
+  function renderSaju(res, opts) {
+    opts = opts || {};
+    var root = $('#result-root');
+    if (!root) return;
+    var st = E.STEMS[res.dayMaster];
+    var arch = E.ARCHETYPES[res.dayMaster];
+    var dmEl = st.element;
+    var balance = buildBalanceText(res);
+    var inp = res.input;
+    var timeTxt = inp.hourKnown && inp.hour !== null ? ' ' + pad2(inp.hour) + ':00' : '';
+    var dateTxt = fmtDate(inp);
+    var sub;
+    if (state.lang === 'ko') {
+      sub = '일간 ' + st.ko + '(' + st.h + ') · ' + polLabel(st.polarity) + ' ' + elFull(dmEl) + ' · ' + dateTxt + (timeTxt ? ' ' + timeTxt + '생' : '생') + ' · ' + animalOf(res.zodiac) + '띠';
+    } else {
+      sub = st.h + ' ' + st.rom + ' Day Master · ' + polLabel(st.polarity) + ' ' + E.ELEMENTS[dmEl].en + ' · Born ' + dateTxt + (timeTxt ? ',' + timeTxt : '') + ' · Year of the ' + animalOf(res.zodiac);
+    }
+    var hourUnknown = !res.pillars.hour;
+
+    // Forecast bits
+    var fc = arch.forecast;
+    var lucky = E.ELEMENTS[res.balanceElement];
+    var tgStem = E.TEN_GODS[res.tenGods2027.stem], tgBranch = E.TEN_GODS[res.tenGods2027.branch];
+    var godsLine = state.lang === 'ko'
+      ? tgStem.ko + '(丁) · ' + tgBranch.ko + '(己)'
+      : tgStem.en + ' (丁) · ' + tgBranch.en + ' (己)';
+    var relNote = E.relationNote(res.relations2027, state.lang);
+
+    var html = '' +
+      '<div class="result reveal">' +
+        '<header class="result-head">' +
+          '<p class="eyebrow">' + esc(t('result.eyebrow')) + '</p>' +
+          '<h2 class="result-title">' + esc(L(arch.name)) + '</h2>' +
+          '<p class="result-sub">' + esc(sub) + '</p>' +
+        '</header>' +
+
+        '<div class="pillars" role="list" aria-label="Four pillars">' +
+          pillarCard('year', res.pillars.year, res, false, false) +
+          pillarCard('month', res.pillars.month, res, false, false) +
+          pillarCard('day', res.pillars.day, res, true, false) +
+          pillarCard('hour', res.pillars.hour, res, false, hourUnknown) +
+        '</div>' +
+
+        '<div class="balance glass reveal">' +
+          '<div class="balance-chart">' + radarSVG(res.elements) + '</div>' +
+          '<div class="balance-info">' +
+            '<p class="eyebrow">' + esc(t('result.balanceEyebrow')) + '</p>' +
+            '<h3>' + esc(t('result.balanceTitle')) + '</h3>' +
+            '<p class="balance-lead">' + esc(balance.lead) + '</p>' +
+            '<ul class="el-bars">' +
+              E.ELEMENT_ORDER.map(function (k) {
+                var p = balance.pct[k];
+                return '<li class="el-row" style="--c:' + E.ELEMENTS[k].color + '">' +
+                  '<span class="el-name">' + esc(elName(k)) + ' <b>' + E.ELEMENTS[k].hanja + '</b></span>' +
+                  '<span class="el-track"><span class="el-fill" data-w="' + p + '" style="width:0%"></span></span>' +
+                  '<span class="el-pct">' + p + '%</span>' +
+                  '</li>';
+              }).join('') +
+            '</ul>' +
+            '<p class="balance-note"><span class="str-chip">' + esc(t('result.str.' + res.strength)) + '</span>' + esc(balance.bal) + '</p>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="archetype glass reveal">' +
+          '<div class="archetype-seal" aria-hidden="true"><span>' + arch.glyph + '</span></div>' +
+          '<div class="archetype-body">' +
+            '<p class="eyebrow">' + esc(t('result.archetypeEyebrow')) + '</p>' +
+            '<h3>' + esc(L(arch.name)) + ' <span class="arch-h">' + arch.glyph + ' · ' + esc(polLabel(st.polarity)) + ' ' + esc(elName(dmEl)) + '</span></h3>' +
+            '<p class="archetype-tag">“' + esc(L(arch.tagline)) + '”</p>' +
+            '<p class="archetype-text">' + esc(L(arch.text)) + '</p>' +
+            '<ul class="chips">' + arch.keywords[state.lang].map(function (k) { return '<li>' + esc(k) + '</li>'; }).join('') + '</ul>' +
+            '<div class="archetype-cols">' +
+              '<div><h4>' + esc(t('result.inLove')) + '</h4><p>' + esc(L(arch.love)) + '</p></div>' +
+              '<div><h4>' + esc(t('result.atWork')) + '</h4><p>' + esc(L(arch.work)) + '</p></div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="forecast reveal">' +
+          '<div class="forecast-head">' +
+            '<p class="eyebrow">' + esc(t('result.fcEyebrow')) + '</p>' +
+            '<h3>' + esc(t('result.fcTitle')) + ' <span class="hanja">' + esc(t('result.fcHanja')) + '</span></h3>' +
+            '<p class="forecast-word">' + esc(t('result.fcWord')) + ' — <b>' + esc(L(fc.word)) + '</b></p>' +
+            '<p class="forecast-gods"><span>' + esc(t('result.godsLabel')) + '</span> ' + esc(godsLine) + '</p>' +
+            (relNote ? '<p class="forecast-note">' + esc(relNote) + '</p>' : '') +
+          '</div>' +
+          '<div class="forecast-grid">' +
+            '<article class="fc-tile"><span class="fc-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20V9l8-5 8 5v11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 20v-6h6v6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span><h4>' + esc(t('result.fcCareer')) + '</h4><p>' + esc(L(fc.career)) + '</p></article>' +
+            '<article class="fc-tile"><span class="fc-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span><h4>' + esc(t('result.fcLove')) + '</h4><p>' + esc(L(fc.love)) + '</p></article>' +
+            '<article class="fc-tile"><span class="fc-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 7v10M9.5 9.5h5M9.5 14.5h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><h4>' + esc(t('result.fcWealth')) + '</h4><p>' + esc(L(fc.wealth)) + '</p></article>' +
+            '<article class="fc-tile fc-tile--lucky">' +
+              '<span class="fc-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l2.2 6.3L20.5 12l-6.3 2.2L12 21l-2.2-6.8L3.5 12l6.3-2.7L12 3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span>' +
+              '<h4>' + esc(t('result.fcLucky')) + '</h4>' +
+              '<p class="lucky-line"><i class="swatch" style="--c:' + lucky.swatch + '"></i>' + esc(t('result.luckyColor')) + ' — <b>' + esc(lucky.colorName[state.lang]) + '</b></p>' +
+              '<p class="lucky-line">' + esc(t('result.luckyDir')) + ' — <b>' + esc(lucky.direction[state.lang]) + '</b></p>' +
+              '<p class="lucky-line">' + esc(t('result.luckyEl')) + ' — <b>' + esc(elFull(res.balanceElement)) + '</b></p>' +
+            '</article>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="result-actions reveal">' +
+          '<button type="button" id="share-btn" class="btn btn-gold btn-lg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>' + esc(t('result.shareBtn')) + '</span></button>' +
+          '<a class="btn btn-line btn-lg" href="#tarot">' + esc(t('result.tarotCta')) + ' →</a>' +
+        '</div>' +
+
+        '<div class="premium reveal" id="premium">' +
+          '<div class="premium-head">' +
+            '<p class="eyebrow">' + esc(t('premium.eyebrow')) + '</p>' +
+            '<h3>' + esc(t('premium.title')) + '</h3>' +
+            '<p class="premium-sub">' + esc(t('premium.sub')) + '</p>' +
+          '</div>' +
+          '<div class="premium-grid">' +
+            premiumCard('premium.c1t', 'premium.c1d', ['premium.prev1a', 'premium.prev1b', 'premium.prev1c'], arch.glyph) +
+            premiumCard('premium.c2t', 'premium.c2d', ['premium.prev2a', 'premium.prev2b', 'premium.prev2c'], arch.glyph) +
+            premiumCard('premium.c3t', 'premium.c3d', ['premium.prev3a', 'premium.prev3b', 'premium.prev3c'], arch.glyph) +
+          '</div>' +
+          '<div class="premium-cta">' +
+            '<button type="button" id="unlock-btn" class="btn btn-gold btn-xl">' + esc(t('premium.unlock')) + '</button>' +
+            '<p class="premium-fine">' + esc(t('premium.fine')) + '</p>' +
+            '<p class="premium-note">' + esc(t('premium.note')) + '</p>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    root.innerHTML = html;
+    root.hidden = false;
+
+    // bind
+    var shareBtn = $('#share-btn', root);
+    if (shareBtn) shareBtn.addEventListener('click', onShareClick);
+    var unlock = $('#unlock-btn', root);
+    if (unlock) unlock.addEventListener('click', onUnlockClick);
+
+    initReveal();
+    // animate bars from 0 after paint
+    requestAnimationFrame(function () {
+      setTimeout(function () {
+        $$('.el-fill', root).forEach(function (f) { f.style.width = (f.getAttribute('data-w') || 0) + '%'; });
+      }, 120);
+    });
+    observePaywall();
+
+    if (opts.scroll) {
+      setTimeout(function () {
+        var target = $('#result-root');
+        if (target && target.scrollIntoView) target.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+      }, 60);
+    }
+  }
+
+  var paywallObserver = null;
+  var paywallSeenThisLoad = false;
+  function observePaywall() {
+    var el = $('#premium');
+    if (!el) return;
+    if (!('IntersectionObserver' in window)) return;
+    if (paywallObserver) { try { paywallObserver.disconnect(); } catch (e) {} }
+    paywallObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting && !paywallSeenThisLoad) {
+          paywallSeenThisLoad = true;
+          track('paywall_view', { lang: state.lang });
+        }
+      });
+    }, { threshold: 0.35 });
+    paywallObserver.observe(el);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Share card (canvas 1080 × 1920)                                      */
+  /* ------------------------------------------------------------------ */
+  var F_SERIF = '"Cormorant Garamond", "Gowun Batang", "Noto Serif KR", "Noto Serif CJK KR", Georgia, serif';
+  var F_SANS = 'Manrope, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+  var F_KR_SERIF = '"Gowun Batang", "Noto Serif KR", "Noto Serif CJK KR", serif';
+  var F_KR_SANS = '"Noto Sans KR", Manrope, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+  var F_HANJA = '"Noto Serif KR", "Noto Serif CJK KR", "Gowun Batang", serif';
+
+  function fDisplay(size, weight) {
+    return (weight || 500) + ' ' + size + 'px ' + (state.lang === 'ko' ? F_KR_SERIF : F_SERIF);
+  }
+  function fBody(size, weight) {
+    return (weight || 500) + ' ' + size + 'px ' + (state.lang === 'ko' ? F_KR_SANS : F_SANS);
+  }
+  function fHanja(size, weight) {
+    return (weight || 500) + ' ' + size + 'px ' + F_HANJA;
+  }
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawText(ctx, str, x, y, o) {
+    ctx.save();
+    ctx.font = o.font;
+    ctx.fillStyle = o.fill;
+    ctx.textAlign = o.align || 'left';
+    ctx.textBaseline = o.baseline || 'alphabetic';
+    try { ctx.letterSpacing = (o.ls || 0) + 'px'; } catch (e) {}
+    if (o.alpha != null) ctx.globalAlpha = o.alpha;
+    ctx.fillText(str, x, y);
+    ctx.restore();
+  }
+
+  function drawMoon(ctx, x, y, r) {
+    var gr = ctx.createRadialGradient(x, y, r * 0.7, x, y, r * 2.3);
+    gr.addColorStop(0, 'rgba(240,213,158,.22)');
+    gr.addColorStop(1, 'rgba(240,213,158,0)');
+    ctx.fillStyle = gr;
+    ctx.beginPath(); ctx.arc(x, y, r * 2.3, 0, Math.PI * 2); ctx.fill();
+
+    gr = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.08, x, y, r);
+    gr.addColorStop(0, '#fdf4df');
+    gr.addColorStop(0.55, '#efd9ad');
+    gr.addColorStop(1, '#c9a66b');
+    ctx.fillStyle = gr;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+
+    ctx.save();
+    ctx.globalAlpha = 0.11;
+    ctx.fillStyle = '#7c6238';
+    [[-0.3, 0.1, 0.2], [0.26, -0.24, 0.13], [0.12, 0.36, 0.15], [-0.42, -0.3, 0.07], [0.44, 0.2, 0.08]].forEach(function (c) {
+      ctx.beginPath(); ctx.arc(x + c[0] * r, y + c[1] * r, c[2] * r, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.restore();
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(240,213,158,.24)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y, r * 1.15, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(240,213,158,.11)';
+    ctx.beginPath(); ctx.arc(x, y, r * 1.33, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawSpark(ctx, x, y, r, color, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha == null ? 0.8 : alpha;
+    ctx.fillStyle = color || '#f0d59e';
+    ctx.beginPath();
+    var k = r * 0.26;
+    ctx.moveTo(x, y - r); ctx.lineTo(x + k, y - k); ctx.lineTo(x + r, y); ctx.lineTo(x + k, y + k);
+    ctx.lineTo(x, y + r); ctx.lineTo(x - k, y + k); ctx.lineTo(x - r, y); ctx.lineTo(x - k, y - k);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  async function ensureFonts() {
+    if (!document.fonts || !document.fonts.load) return;
+    var specs = [
+      '500 118px "Cormorant Garamond"', '600 64px "Cormorant Garamond"', 'italic 500 64px "Cormorant Garamond"', '600 20px Manrope', '500 26px Manrope', '400 24px Manrope', '700 26px Manrope',
+      '400 60px "Gowun Batang"', '700 60px "Gowun Batang"', '400 26px "Noto Sans KR"', '500 26px "Noto Sans KR"', '700 26px "Noto Sans KR"', '500 92px "Noto Serif KR"'
+    ];
+    try { await Promise.all(specs.map(function (s) { return document.fonts.load(s, '가나다라마바사 甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥 AaBb 0123'); })); } catch (e) {}
+    try { await document.fonts.ready; } catch (e) {}
+  }
+
+  function shareCardTexts(res) {
+    var st = E.STEMS[res.dayMaster], arch = E.ARCHETYPES[res.dayMaster];
+    var inp = res.input;
+    var dateStr = fmtDate(inp);
+    var timeStr = inp.hourKnown && inp.hour !== null ? ' · ' + pad2(inp.hour) + ':00' : '';
+    var sub1, sub2;
+    if (state.lang === 'ko') {
+      sub1 = '일간 ' + st.ko + '(' + st.h + ') · ' + polLabel(st.polarity) + ' ' + elName(st.element);
+      sub2 = dateStr + timeStr + ' · ' + animalOf(res.zodiac) + '띠';
+    } else {
+      sub1 = st.h + ' ' + st.rom + ' Day Master · ' + polLabel(st.polarity) + ' ' + E.ELEMENTS[st.element].en;
+      sub2 = 'Born ' + dateStr + timeStr + ' · Year of the ' + animalOf(res.zodiac);
+    }
+    return {
+      archName: L(arch.name), sub1: sub1, sub2: sub2,
+      word: L(arch.forecast.word), glyph: arch.glyph,
+      forecastLabel: state.lang === 'ko' ? '2027 · 붉은 양의 해 丁未' : '2027 · YEAR OF THE FIRE GOAT 丁未',
+      wordLabel: state.lang === 'ko' ? '2027년의 키워드' : 'YOUR WORD FOR 2027',
+      elementsLabel: state.lang === 'ko' ? '오행 밸런스' : 'FIVE ELEMENTS',
+      pillarsLabel: state.lang === 'ko' ? '사주팔자 · 四柱' : 'MY FOUR PILLARS · 四柱'
+    };
+  }
+
+  async function renderShareCardCanvas(res) {
+    await ensureFonts();
+    var W = 1080, H = 1920;
+    var c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    var ctx = c.getContext('2d');
+    var tx = shareCardTexts(res);
+
+    // background
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0a0c20');
+    g.addColorStop(0.48, '#121735');
+    g.addColorStop(1, '#070811');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    var rg = ctx.createRadialGradient(815, 310, 0, 815, 310, 820);
+    rg.addColorStop(0, 'rgba(240,213,158,.30)');
+    rg.addColorStop(0.35, 'rgba(240,213,158,.08)');
+    rg.addColorStop(1, 'rgba(240,213,158,0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, W, H);
+
+    rg = ctx.createRadialGradient(100, 1720, 0, 100, 1720, 760);
+    rg.addColorStop(0, 'rgba(96,124,220,.16)');
+    rg.addColorStop(1, 'rgba(96,124,220,0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, W, H);
+
+    // stars
+    var rand = mulberry32(W + res.input.year * 31 + res.input.month * 7 + res.input.day);
+    for (var i = 0; i < 230; i++) {
+      var sx = rand() * W, sy = rand() * H, sr = rand() * 1.7 + 0.4;
+      ctx.fillStyle = 'rgba(242,235,219,' + (rand() * 0.55 + 0.12).toFixed(2) + ')';
+      ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+    }
+    // sparkles
+    drawSpark(ctx, 150, 248, 13, '#f0d59e', 0.75);
+    drawSpark(ctx, 610, 480, 9, '#f0d59e', 0.5);
+    drawSpark(ctx, 985, 690, 11, '#f0d59e', 0.55);
+    drawSpark(ctx, 1008, 1306, 9, '#f0d59e', 0.45);
+
+    // moon
+    drawMoon(ctx, 815, 300, 165);
+
+    // top bar
+    drawText(ctx, 'SAJU.', 84, 148, { font: '600 68px ' + F_SERIF, fill: '#f2ebdb', ls: 3 });
+    drawText(ctx, 'K-SAJU · TAROT', 90, 196, { font: '600 19px ' + F_SANS, fill: '#d8b878', ls: 6 });
+    drawText(ctx, tx.pillarsLabel, 996, 132, { font: fBody(21, 600), fill: '#d8b878', align: 'right', ls: state.lang === 'ko' ? 2 : 5 });
+    drawText(ctx, fmtDate(res.input) + (res.input.hourKnown && res.input.hour !== null ? ' · ' + pad2(res.input.hour) + ':00' : ''), 996, 176, { font: fBody(24, 500), fill: '#f2ebdb', align: 'right', alpha: 0.72 });
+
+    // headline
+    drawText(ctx, tx.archName, 84, 620, { font: fDisplay(state.lang === 'ko' ? 108 : 122, 500), fill: '#f2ebdb' });
+    drawText(ctx, tx.sub1, 88, 692, { font: fBody(32, 600), fill: '#f0d59e', ls: state.lang === 'ko' ? 0 : 0.5 });
+    drawText(ctx, tx.sub2, 88, 742, { font: fBody(27, 500), fill: '#f2ebdb', alpha: 0.68 });
+
+    // pillar cards
+    var keys = ['year', 'month', 'day', 'hour'];
+    var labels = state.lang === 'ko' ? ['년주', '월주', '일주', '시주'] : ['YEAR', 'MONTH', 'DAY', 'HOUR'];
+    var hanjaLabels = ['年柱', '月柱', '日柱', '時柱'];
+    var cardY = 812, cardH = 448, cardW = 218, gap = 18, x0 = 76;
+    keys.forEach(function (k, idx) {
+      var x = x0 + idx * (cardW + gap);
+      roundRect(ctx, x, cardY, cardW, cardH, 26);
+      ctx.fillStyle = 'rgba(255,255,255,.035)';
+      ctx.fill();
+      ctx.strokeStyle = k === 'day' ? 'rgba(240,213,158,.65)' : 'rgba(216,184,120,.28)';
+      ctx.lineWidth = k === 'day' ? 3 : 2;
+      ctx.stroke();
+
+      var cx = x + cardW / 2;
+      drawText(ctx, labels[idx], cx, cardY + 50, { font: fBody(19, 700), fill: '#d8b878', align: 'center', ls: state.lang === 'ko' ? 4 : 5 });
+      drawText(ctx, hanjaLabels[idx], cx, cardY + 78, { font: fHanja(18, 500), fill: '#f2ebdb', align: 'center', alpha: 0.5 });
+
+      var p = res.pillars[k];
+      if (!p) {
+        drawText(ctx, '?', cx, cardY + 188, { font: fHanja(92, 500), fill: '#f2ebdb', align: 'center', alpha: 0.5 });
+        drawText(ctx, state.lang === 'ko' ? '시각 모름' : 'hour unknown', cx, cardY + 230, { font: fBody(20, 500), fill: '#f2ebdb', align: 'center', alpha: 0.55 });
+        ctx.strokeStyle = 'rgba(242,235,219,.14)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x + 62, cardY + 258); ctx.lineTo(x + cardW - 62, cardY + 258); ctx.stroke();
+        drawText(ctx, '—', cx, cardY + 352, { font: fHanja(80, 500), fill: '#f2ebdb', align: 'center', alpha: 0.35 });
+        return;
+      }
+      var st = E.STEMS[p.stem], br = E.BRANCHES[p.branch];
+      var sCol = E.ELEMENTS[st.element].color, bCol = E.ELEMENTS[br.element].color;
+      drawText(ctx, st.h, cx, cardY + 186, { font: fHanja(96, 500), fill: '#f8f1e2', align: 'center' });
+      drawText(ctx, stemRom(st) + ' · ' + elName(st.element), cx, cardY + 226, { font: fBody(21, 600), fill: sCol, align: 'center' });
+      ctx.strokeStyle = 'rgba(242,235,219,.14)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x + 62, cardY + 254); ctx.lineTo(x + cardW - 62, cardY + 254); ctx.stroke();
+      drawText(ctx, br.h, cx, cardY + 352, { font: fHanja(92, 500), fill: '#f8f1e2', align: 'center' });
+      drawText(ctx, branchRom(br) + ' · ' + elName(br.element), cx, cardY + 390, { font: fBody(21, 600), fill: bCol, align: 'center' });
+      drawText(ctx, animalOf(p.branch), cx, cardY + 424, { font: fBody(20, 500), fill: '#f2ebdb', align: 'center', alpha: 0.55 });
+    });
+
+    // elements
+    drawText(ctx, tx.elementsLabel, 84, 1320, { font: fBody(21, 700), fill: '#d8b878', ls: state.lang === 'ko' ? 3 : 5 });
+    var pct = goldifyPct(res.elements);
+    E.ELEMENT_ORDER.forEach(function (el, i) {
+      var yy = 1378 + i * 45;
+      var col = E.ELEMENTS[el].color;
+      drawText(ctx, elName(el), 84, yy, { font: fBody(25, 600), fill: '#f2ebdb' });
+      drawText(ctx, E.ELEMENTS[el].hanja, 190, yy, { font: fHanja(21, 500), fill: '#f2ebdb', alpha: 0.45 });
+      // track
+      roundRect(ctx, 252, yy - 13, 600, 12, 6);
+      ctx.fillStyle = 'rgba(255,255,255,.08)';
+      ctx.fill();
+      var w = Math.max(pct[el] > 0 ? 10 : 0, 600 * pct[el] / 100);
+      if (w > 0) {
+        roundRect(ctx, 252, yy - 13, w, 12, 6);
+        ctx.fillStyle = col;
+        ctx.fill();
+      }
+      drawText(ctx, pct[el] + '%', 996, yy, { font: fBody(23, 600), fill: '#f2ebdb', align: 'right', alpha: 0.8 });
+    });
+
+    // 2027
+    drawText(ctx, tx.forecastLabel, 84, 1650, { font: fBody(21, 700), fill: '#d8b878', ls: 2.5 });
+    drawText(ctx, tx.wordLabel, 84, 1700, { font: fBody(21, 600), fill: '#f2ebdb', alpha: 0.6, ls: state.lang === 'ko' ? 1 : 3 });
+    drawText(ctx, tx.word, 84, 1768, { font: fDisplay(state.lang === 'ko' ? 52 : 60, 600), fill: '#f8f1e2' });
+    drawSpark(ctx, 1000, 1744, 14, '#f0d59e', 0.7);
+
+    // footer
+    ctx.strokeStyle = 'rgba(242,235,219,.14)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(84, 1806); ctx.lineTo(996, 1806); ctx.stroke();
+    drawText(ctx, 'SAJU.', 84, 1858, { font: '600 34px ' + F_SERIF, fill: '#f2ebdb', ls: 2 });
+    var foot = cfg.shareHandle ? cfg.shareHandle + ' · ' + (state.lang === 'ko' && cfg.shareFooterKo ? cfg.shareFooterKo : cfg.shareFooter)
+      : (state.lang === 'ko' && cfg.shareFooterKo ? cfg.shareFooterKo : cfg.shareFooter);
+    drawText(ctx, foot, 996, 1852, { font: fBody(20, 500), fill: '#f2ebdb', align: 'right', alpha: 0.55 });
+
+    return c;
+  }
+
+  async function onShareClick() {
+    if (!state.saju) return;
+    var btn = $('#share-btn');
+    var label = btn ? btn.querySelector('span') : null;
+    if (btn) btn.disabled = true;
+    if (label) label.textContent = t('result.shareBusy');
+    try {
+      var canvas = await renderShareCardCanvas(state.saju);
+      var blob = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/png'); });
+      if (!blob) throw new Error('toBlob failed');
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      var st = E.STEMS[state.saju.dayMaster];
+      a.href = url;
+      a.download = 'saju-' + st.rom.toLowerCase() + '-' + state.saju.input.year + pad2(state.saju.input.month) + pad2(state.saju.input.day) + '.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+      track('share_download', { lang: state.lang, dm: state.saju.dayMaster });
+      showToast(t('result.shareDone'));
+    } catch (err) {
+      showToast('Could not create the share card — please try again.');
+    } finally {
+      if (btn) btn.disabled = false;
+      if (label) label.textContent = t('result.shareBtn');
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Tarot                                                                */
+  /* ------------------------------------------------------------------ */
+  var tarotPool = [];
+  var tarotDeckBuilt = false;
+
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+    }
+    return a;
+  }
+
+  function deckCardHTML(n) {
+    return '<button type="button" class="deck-card" data-deck="' + n + '" aria-label="' + esc(t('tarot.deckAria', { n: n + 1 })) + '">' +
+      '<span class="deck-card-inner">' + TAROT.backSvg + '</span></button>';
+  }
+
+  function buildDeck() {
+    var deck = $('#tarot-deck');
+    if (!deck) return;
+    deck.innerHTML = '';
+    for (var i = 0; i < cfg.deckSize; i++) deck.insertAdjacentHTML('beforeend', deckCardHTML(i));
+    deck.classList.remove('is-shuffling');
+    void deck.offsetWidth;
+    deck.classList.add('is-shuffling');
+    tarotDeckBuilt = true;
+  }
+
+  function resetTarot(animate) {
+    state.tarot = { picks: [], done: false };
+    tarotPool = shuffle(TAROT.cards.map(function (c) { return c.id; }));
+    buildDeck();
+    var slots = $$('.slot');
+    slots.forEach(function (slot) {
+      slot.classList.remove('is-filled');
+      var sc = slot.querySelector('.slot-card');
+      if (sc) sc.innerHTML = '';
+      var sr = slot.querySelector('.slot-reading');
+      if (sr) sr.innerHTML = '';
+    });
+    var readings = $('#tarot-readings');
+    if (readings) readings.innerHTML = '';
+    var whisper = $('#tarot-whisper');
+    if (whisper) whisper.innerHTML = '';
+    var resetBtn = $('#tarot-reset');
+    if (resetBtn) resetBtn.hidden = true;
+    var hint = $('#pick-hint');
+    if (hint) hint.textContent = t('tarot.pickDefault') + ' — ' + t('tarot.tapHint');
+    if (animate) track('tarot_reset', {});
+    initReveal();
+  }
+
+  function cardFaceHTML(card, reversed) {
+    var name = state.lang === 'ko' ? card.nameKo : card.name;
+    return '<div class="flip-inner">' +
+      '<div class="face face-front" style="--el-c:' + tarotEl(card.element).color + '">' +
+        '<span class="card-roman">' + card.roman + '</span>' +
+        '<div class="card-art">' + card.art + '</div>' +
+        '<span class="card-name">' + esc(name) + '</span>' +
+      '</div>' +
+      '<div class="face face-back">' + TAROT.backSvg + '</div>' +
+      '</div>';
+  }
+
+  function onDeckPick(btn) {
+    if (state.tarot.done || state.tarot.picks.length >= cfg.tarotPickCount) return;
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.classList.add('is-picked');
+
+    var cardId = tarotPool[state.tarot.picks.length];
+    var card = TAROT.cards.filter(function (c) { return c.id === cardId; })[0];
+    var reversed = Math.random() < 0.32;
+    var slotIdx = state.tarot.picks.length;
+    state.tarot.picks.push({ cardId: cardId, reversed: reversed });
+
+    var slot = $$('.slot')[slotIdx];
+    var holder = slot.querySelector('.slot-card');
+    holder.innerHTML = '<div class="slot-card-inner' + (reversed ? ' is-reversed' : '') + '">' + cardFaceHTML(card, reversed) + '</div>';
+    holder.classList.add('flip-in');
+    slot.classList.add('is-filled');
+
+    var remaining = cfg.tarotPickCount - state.tarot.picks.length;
+    if (remaining > 0) {
+      updatePickHint();
+    } else {
+      state.tarot.done = true;
+      var hint = $('#pick-hint');
+      if (hint) hint.textContent = t('tarot.readEyebrow');
+      setTimeout(function () {
+        renderTarotReadings();
+        var resetBtn = $('#tarot-reset');
+        if (resetBtn) resetBtn.hidden = false;
+        var readings = $('#tarot-readings');
+        if (readings && readings.scrollIntoView) {
+          setTimeout(function () { readings.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest' }); }, 250);
+        }
+      }, prefersReducedMotion() ? 0 : 720);
+      var payload = state.tarot.picks.map(function (p) { return p.cardId + (p.reversed ? 'r' : 'u'); });
+      track('tarot_draw', { cards: payload.join(','), lang: state.lang, hasSaju: !!state.saju });
+    }
+  }
+
+  function updatePickHint() {
+    var hint = $('#pick-hint');
+    if (!hint || !state.tarot) return;
+    if (!state.tarot.picks.length && !state.tarot.done) return; // default set by reset
+    if (state.tarot.done) return;
+    var remaining = cfg.tarotPickCount - state.tarot.picks.length;
+    hint.textContent = t('tarot.pickN', { n: remaining });
+  }
+
+  function cardById(id) { return TAROT.cards.filter(function (c) { return c.id === id; })[0]; }
+
+  function elementRelation(need, cardEl) {
+    // how the card's element relates to what the chart needs
+    if (need === cardEl) return 'same';
+    if (E.GEN[cardEl] === need) return 'feeds';
+    if (E.GEN[need] === cardEl) return 'draws';
+    if (E.CTL[cardEl] === need) return 'pressure';
+    if (E.CTL[need] === cardEl) return 'shapes';
+    return 'same';
+  }
+
+  function whisperText() {
+    var picks = state.tarot.picks;
+    if (!picks.length) return '';
+    var present = picks[1] || picks[0];
+    var pcard = cardById(present.cardId);
+    var posName = state.lang === 'ko' ? ['과거', '현재', '다음'][picks.indexOf(present)] : ['Past', 'Present', 'Next'][picks.indexOf(present)];
+    var cardName = (state.lang === 'ko' ? pcard.nameKo : pcard.name);
+    var cardEl = pcard.element;
+    var cardElName = tarotElName(cardEl);
+    var cardFive = tarotEl(cardEl).five;
+
+    if (!state.saju) {
+      var kw = picks.map(function (p) {
+        var c = cardById(p.cardId);
+        var arr = state.lang === 'ko' ? c.keywordsKo : c.keywords;
+        return arr[0];
+      });
+      var last = cardById(picks[picks.length - 1].cardId);
+      var lastKw = state.lang === 'ko' ? last.keywordsKo : last.keywords;
+      return t('tarot.thread', { a: kw[0], b: kw[1], c: kw[2], next: lastKw[0] }) + ' ' + t('tarot.threadEmpty');
+    }
+    var need = state.saju.balanceElement;
+    var needName = state.lang === 'ko' ? E.ELEMENTS[need].ko : E.ELEMENTS[need].en;
+    var rel = elementRelation(need, cardFive);
+    return t('tarot.w.' + rel, { need: needName, card: cardElName, cardName: cardName });
+  }
+
+  function renderTarotReadings() {
+    var wrap = $('#tarot-readings');
+    if (!wrap) return;
+    if (!state.tarot.picks.length) { wrap.innerHTML = ''; return; }
+    var positions = [['tarot.past', '01'], ['tarot.present', '02'], ['tarot.next', '03']];
+    var html = '<p class="eyebrow readings-eyebrow">' + esc(t('tarot.readEyebrow')) + '</p><div class="readings-grid">';
+    state.tarot.picks.forEach(function (pick, i) {
+      var c = cardById(pick.cardId);
+      var name = state.lang === 'ko' ? c.nameKo : c.name;
+      var kw = state.lang === 'ko' ? c.keywordsKo : c.keywords;
+      var meaning = pick.reversed ? (state.lang === 'ko' ? c.reversedKo : c.reversed) : (state.lang === 'ko' ? c.uprightKo : c.upright);
+      var elNameTxt = tarotElName(c.element);
+      html += '<article class="reading reveal" style="--el-c:' + tarotEl(c.element).color + ';transition-delay:' + (i * 110) + 'ms">' +
+        '<div class="reading-top"><span class="reading-pos">' + positions[i][1] + ' · ' + esc(t(positions[i][0])) + '</span>' +
+        '<span class="badge ' + (pick.reversed ? 'badge--rev' : 'badge--up') + '">' + esc(t(pick.reversed ? 'tarot.reversed' : 'tarot.upright')) + '</span></div>' +
+        '<div class="reading-main">' +
+          '<div class="reading-art' + (pick.reversed ? ' is-reversed' : '') + '">' + c.art + '</div>' +
+          '<div class="reading-body">' +
+            '<h3>' + esc(name) + ' <span>' + c.roman + '</span></h3>' +
+            '<p class="reading-kw">' + esc(kw.join(' · ')) + '</p>' +
+            '<p class="reading-text">' + esc(meaning) + '</p>' +
+            '<p class="reading-el"><i class="el-dot" style="--c:' + tarotEl(c.element).color + '"></i>' + esc(elNameTxt) + '</p>' +
+          '</div>' +
+        '</div>' +
+      '</article>';
+    });
+    html += '</div>';
+
+    var whisper = whisperText();
+    if (whisper) {
+      html += '<div class="whisper reveal" id="tarot-whisper"><p class="eyebrow">' + esc(t('tarot.whisperEyebrow')) + '</p><p class="whisper-line">' + esc(whisper) + '</p></div>';
+    }
+    wrap.innerHTML = html;
+    initReveal();
+    // force reveal for items already in viewport
+    setTimeout(function () {
+      $$('.reading.reveal', wrap).forEach(function (el) { el.classList.add('is-in'); });
+      var w = $('#tarot-whisper'); if (w) w.classList.add('is-in');
+    }, 80);
+  }
+
+  function initTarot() {
+    var deck = $('#tarot-deck');
+    if (!deck) return;
+    deck.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('.deck-card') : null;
+      if (btn) onDeckPick(btn);
+    });
+    var resetBtn = $('#tarot-reset');
+    if (resetBtn) resetBtn.addEventListener('click', function () { resetTarot(true); });
+    resetTarot(false);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Early-access modal + waitlist                                        */
+  /* ------------------------------------------------------------------ */
+  var lastFocus = null;
+
+  function onUnlockClick() {
+    track('unlock_click', { lang: state.lang, hasCheckout: !!cfg.checkoutUrl });
+    if (cfg.checkoutUrl) { window.location.href = cfg.checkoutUrl; return; }
+    openModal();
+  }
+
+  function openModal() {
+    var m = $('#unlock-modal');
+    if (!m) return;
+    lastFocus = document.activeElement;
+    m.hidden = false;
+    state.modalOpen = true;
+    document.body.classList.add('modal-open');
+    // reset to form state
+    var form = $('#waitlist-form');
+    if (form) form.hidden = false;
+    var success = $('#waitlist-success');
+    if (success) success.hidden = true;
+    var err = $('#waitlist-error'); if (err) err.hidden = true;
+    requestAnimationFrame(function () { m.classList.add('is-open'); });
+    setTimeout(function () { var em = $('#waitlist-email'); if (em) em.focus(); }, 60);
+  }
+
+  function closeModal() {
+    var m = $('#unlock-modal');
+    if (!m || m.hidden) return;
+    m.classList.remove('is-open');
+    state.modalOpen = false;
+    document.body.classList.remove('modal-open');
+    setTimeout(function () { m.hidden = true; }, 220);
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+
+  function updateModalTexts() {
+    // static texts handled by data-i18n; dynamic states here
+    var st = $('#waitlist-success-text');
+    if (st) st.textContent = t(cfg.waitlistEndpoint ? 'modal.successBody' : 'modal.successLocal');
+    var err = $('#waitlist-error');
+    if (err && !err.hidden) err.textContent = t('modal.errEmail');
+  }
+
+  function initModal() {
+    var m = $('#unlock-modal');
+    if (!m) return;
+    var closeBtns = $$('[data-close-modal]', m);
+    closeBtns.forEach(function (b) { b.addEventListener('click', closeModal); });
+    m.addEventListener('click', function (e) { if (e.target === m) closeModal(); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && state.modalOpen) closeModal();
+    });
+    var form = $('#waitlist-form');
+    if (form) form.addEventListener('submit', submitWaitlist);
+  }
+
+  async function submitWaitlist(e) {
+    e.preventDefault();
+    var input = $('#waitlist-email');
+    var err = $('#waitlist-error');
+    var btn = $('#waitlist-submit');
+    var email = (input.value || '').trim();
+    if (err) { err.hidden = true; err.textContent = ''; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      if (err) { err.textContent = t('modal.errEmail'); err.hidden = false; }
+      track('waitlist_invalid', {});
+      input.focus();
+      return;
+    }
+    var body = { email: email, source: 'k-saju-global', lang: state.lang, ts: new Date().toISOString() };
+    var labelSpan = btn ? btn.querySelector('span') : null;
+    if (btn) btn.disabled = true;
+    if (labelSpan) labelSpan.textContent = t('modal.sending');
+    var sent = false;
+    if (cfg.waitlistEndpoint) {
+      try {
+        var r = await fetch(cfg.waitlistEndpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        if (!r.ok) throw new Error('http ' + r.status);
+        sent = true;
+      } catch (ex) {
+        if (err) { err.textContent = t('modal.errSend'); err.hidden = false; }
+        if (btn) btn.disabled = false;
+        if (labelSpan) labelSpan.textContent = t('modal.submit');
+        return;
+      }
+    }
+    // always keep a local copy for the 7-day test
+    try {
+      var list = storeJson(cfg.waitlistStorageKey) || [];
+      if (!Array.isArray(list)) list = [];
+      list.push(body);
+      localStorage.setItem(cfg.waitlistStorageKey, JSON.stringify(list));
+    } catch (ex) {}
+    track('waitlist_submit', { endpoint: !!cfg.waitlistEndpoint, sent: sent });
+    if (btn) btn.disabled = false;
+    if (labelSpan) labelSpan.textContent = t('modal.submit');
+    var form = $('#waitlist-form');
+    if (form) form.hidden = true;
+    var success = $('#waitlist-success');
+    var st = $('#waitlist-success-text');
+    if (st) st.textContent = t(cfg.waitlistEndpoint ? 'modal.successBody' : 'modal.successLocal');
+    if (success) success.hidden = false;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Init                                                                 */
+  /* ------------------------------------------------------------------ */
+  function initLangButtons() {
+    $$('.lang-btn').forEach(function (b) {
+      b.addEventListener('click', function () { setLang(b.getAttribute('data-lang')); });
+    });
+  }
+
+  function boot() {
+    applyStaticI18n();
+    initForm();
+    initLangButtons();
+    initTarot();
+    initModal();
+    initReveal();
+    onScroll();
+    track('page_view', { lang: state.lang, ref: document.referrer || 'direct' });
+
+    // restore last reading (localStorage)
+    var saved = storeJson(cfg.resultStorageKey);
+    if (saved && saved.pillars && typeof saved.dayMaster === 'number') {
+      state.saju = saved;
+      renderSaju(saved, { scroll: false });
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+
+  // small QA / console API
+  window.sajuApp = {
+    state: state,
+    setLang: setLang,
+    submitSaju: submitSaju,
+    resetTarot: resetTarot,
+    renderShareCardCanvas: renderShareCardCanvas,
+    shareCardDataURL: async function () {
+      var c = await renderShareCardCanvas(state.saju);
+      return c.toDataURL('image/png');
+    }
+  };
+})();
