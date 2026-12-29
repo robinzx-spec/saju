@@ -41,6 +41,7 @@ window.SAJU_CONFIG = {
   resultStorageKey: 'saju_last_result_v1',
   langStorageKey: 'saju_lang_v1',
   waitlistStorageKey: 'saju_waitlist_v1',
+  bonusStorageKey: 'saju_bonus_unlock_v1',
 
   /* ---- 7-day experiment ------------------------------------------------- */
   experimentStartedAt: '2026-12-29',
@@ -54,6 +55,9 @@ window.SAJU_CONFIG = {
   /* ---- tarot ------------------------------------------------------------ */
   tarotPickCount: 3,
   deckSize: 6,
+
+  /* ---- viral loop: share your chart to unseal the 4th (bonus) tarot card - */
+  bonusUnlockEnabled: true,
 
   /* ---- internal --------------------------------------------------------- */
   maxEventLog: 600

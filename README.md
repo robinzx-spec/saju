@@ -1,7 +1,8 @@
-# SAJU. — 글로벌 K-사주 · 타로 영문 웹 MVP
+# SAJU. — 글로벌 K-사주 · 타로 영문 웹 (v1.1)
 
 > **"Your birth, written in four pillars."**
 > 한국 사주팔자(四柱八字) + 타로 3장을 브라우저에서 즉시 해독하는 0원 실험작.
+> **v1.1**: 공유-해금 바이럴 루프(4번째 보너스 카드 *Secret 2027 Signal*) + 귀여운 오행 수호 정령 5종(목·화·토·금·수 “불꽃 블롭 5남매” — 투명 PNG 256×256, 5종 합계 약 230KB).
 > 서버 없음 · 유료 API 없음 · 가입 없음 · 빌드 없음. `experiments/k-saju-global/` 폴더 하나가 곧 사이트입니다.
 
 ---
@@ -15,12 +16,16 @@ experiments/k-saju-global/
 ├── app.js              UI · i18n(EN/KO) · 결과 렌더 · Canvas 공유 카드 · 타로 · 모달 · 로컬 지표
 ├── saju-engine.js      만세력 계산 엔진 + 일간 10종 아키타입/2027 운세 콘텐츠 (의존성 0)
 ├── tarot-data.js       메이저 아르카나 22장 (직접 그린 SVG 아트 + 정/역방향 의미 EN/KO)
+├── element-spirits.js  ★ v1.1 오행 수호 정령 5종 (불꽃 블롭 PNG 태그 · 공유 카드용 경로 · 인라인 SVG 폴백)
+├── assets/spirits/     ★ v1.1 불꽃 블롭 5남매 투명 PNG 256×256 (wood · fire · earth · metal · water, 합계 약 230KB)
 ├── config.js           ★ 바깥과 통하는 모든 설정 한 곳 (가격 · 결제 링크 · 웨이트리스트 폼 · 문구)
 ├── fonts/              셀프 호스팅 폰트 (OFL) — Cormorant Garamond · Manrope · Gowun Batang · Noto Sans/Serif KR
 └── qa/                 실제 브라우저 QA 스크린샷 + 공유 카드 PNG + 재현 스크립트(run_qa.py) + qa-report.json
 ```
 
-전체 용량(폰트 포함) **약 844KB**, 외부 요청 0건(폰트·이미지 전부 로컬, 22장 카드 아트는 인라인 SVG).
+전체 용량(폰트 포함) **약 1.3MB**, 외부 요청 0건(폰트·이미지 전부 로컬, 22장 카드 아트는 인라인 SVG, 오행 정령은 `assets/spirits/`의 256×256 PNG).
+
+> **배포 규칙**: GitHub Pages(`robinzx-spec/saju`)에는 사이트 파일 + `assets/spirits/`만 올립니다. `qa/`, `assets/spirits-blob/`(1024px 원본), `assets/spirits-3d/`는 배포에서 제외합니다.
 
 ---
 
@@ -58,6 +63,8 @@ python3 experiments/k-saju-global/qa/run_qa.py
 | 사주 입력 | 양력 년/월/일 셀렉트(윤년·월별 일수 자동), 태어난 시각 24개(+시각 모름), 성별(선택) |
 | 사주 결과 | 4 Pillars 카드(한자·로마자·오행 컬러·동물 띠, 일주 강조, 시각 모름은 3기둥), 오행 밸런스 레이더+막대, 일간 10종 아키타입, 2027 정미(丁未) 운세 티저, 공유 카드 PNG 저장 |
 | 타로 | 메이저 아르카나 22장(정/역방향, 32% 확률 역방향), 6장 중 3장 탭 → 3D 플립 → 과거·현재·다음 해석 → 사주 오행과 연결한 "Element whisper" |
+| **공유-해금 보너스 카드 (v1.1)** | 3장 아래 **04 · Secret 2027 Signal / 2027 숨은 시그널** 잠긴 슬롯 → **Share & Unlock**(`navigator.share` 또는 결과 URL+요약 텍스트 클립보드 복사 + `Copied! Bonus card unlocked ✦` 토스트) 또는 **Save Share Card**(1080×1920 PNG 저장) → 봉인 해제 애니메이션 → 3장과 중복 없는 4번째 카드가 3D 플립으로 공개. 해금 상태는 `localStorage['saju_bonus_unlock_v1']`에 사주 서명과 함께 저장 → 같은 사주는 재방문 시 유지, 새 사주를 넣으면 다시 잠김 |
+| **오행 수호 정령 5종 (v1.1)** | “불꽃 블롭 5남매” — 목(새싹)·화(불꽃)·토(새싹 머리)·금(별 왕관)·수(물방울) 투명 PNG 256×256(원본 1024px `assets/spirits-blob/`에서 배경 `#0E1120` 제거·256px 최적화). 일간 아키타입 카드의 정령 메달리온(`Fire Spirit` / `화 정령`), 부족한 오행 강조 문구 옆 미니 아이콘, 해금된 4번째 보너스 타로 카드 문구 옆 미니 아이콘, 1080×1920 공유 카드 캔버스 원형 골드 링 메달리온에 표시(EN/KR) |
 | 프리미엄 | 블러 잠금 카드 3종(Full 2027 Report · Love Compatibility · 12-Month Timeline) → "Unlock Full Report — $2.99" → **결제 없이** Early Access 웨이트리스트 모달(이메일) |
 | i18n | 영문 기본 + 한국어 전환 (정적 UI + 결과 콘텐츠 + 공유 카드 + 모달 전부 번역) |
 | 측정 | localStorage에 이벤트 카운트(방문·생성·타로·공유·페이월 노출·언락 클릭·웨이트리스트) → 푸터 **Local metrics** 또는 콘솔 `sajuMetrics()` |
@@ -110,7 +117,7 @@ python3 experiments/k-saju-global/qa/run_qa.py
 ### 지표 보는 법
 - 푸터 **Local metrics** 클릭 → 카운트 + 전환율(언락 클릭률 = 언락 클릭 ÷ 페이월 노출, 웨이트리스트 전환율 = 등록 ÷ 사주 생성) 표시.
 - 콘솔에서 `sajuMetrics()` → `{ counts: {...}, events: [...] }` JSON (최근 600개 이벤트에 타임스탬프·언어·일간·카드 포함).
-- 저장 위치: `localStorage['saju_metrics_v1']`. 웨이트리스트 이메일: `localStorage['saju_waitlist_v1']` (엔드포인트 미설정 시 이 기기에만 저장). 초기화: 드로어의 "Reset counters".
+- 저장 위치: `localStorage['saju_metrics_v1']`. 웨이트리스트 이메일: `localStorage['saju_waitlist_v1']` (엔드포인트 미설정 시 이 기기에만 저장). 보너스 카드 해금 기록: `localStorage['saju_bonus_unlock_v1']` (`{ sig, at }`). 초기화: 드로어의 "Reset counters".
 
 | 이벤트 | 의미 |
 | --- | --- |
@@ -118,6 +125,9 @@ python3 experiments/k-saju-global/qa/run_qa.py
 | `saju_generate` | 사주 결과 생성 (일간·시각 유무·언어·출생연도) |
 | `tarot_draw` / `tarot_reset` | 타로 3장 완료 / 다시 뽑기 |
 | `share_download` | 공유 카드 PNG 저장 |
+| `bonus_share_click` | "Share & Unlock" 클릭 (네이티브 공유 지원 여부 기록) |
+| `bonus_unlock` | 보너스 카드 해금 (`method`: `share` / `clipboard` / `share_card`) |
+| `bonus_reveal` | 4번째 보너스 카드 공개 (카드 id·방향) |
 | `paywall_view` | 프리미엄 섹션이 화면에 35% 이상 노출 |
 | `unlock_click` | $2.99 버튼 클릭 |
 | `waitlist_submit` / `waitlist_invalid` | 웨이트리스트 제출 성공 / 이메일 형식 오류 |
@@ -231,9 +241,35 @@ python3 experiments/k-saju-global/qa/run_qa.py
 | `18-mobile-metrics.png` | 로컬 지표 드로어 |
 | `19-mobile-result-unknown-hour.png` | 시각 모름(3기둥) 결과 |
 | `share-card-sample.png`, `share-card-sample-ko.png` | Canvas 공유 카드 실제 다운로드 (1080×1920, EN/KR) |
-| `qa-report.json`, `run_qa.py` | 검증 리포트(콘솔 에러 0 등) · 재현 스크립트 |
+| `qa-report.json`, `run_qa.py` | v1.0 검증 리포트(콘솔 에러 0 등) · 재현 스크립트 |
+| **`v11-element-spirits-sheet.png`**, `spirits-sheet.html` | v1.1 오행 정령 5종 대형 시트 (목·화·토·금·수 나란히, EN/KR/한자 표기) |
+| **`v11-desktop-result.png`**, `v11-desktop-balance.png`, `v11-desktop-archetype.png` | v1.1 데스크톱 결과 · 부족 오행 정령 · 일간 정령 배지 |
+| **`v11-desktop-bonus-locked.png`**, `v11-desktop-bonus-unsealing.png`, `v11-desktop-bonus-revealed.png` | 잠긴 보너스 카드 → 봉인 해제 → 4번째 카드 공개 |
+| **`v11-desktop-bonus-revealed-kr.png`**, `v11-desktop-archetype-kr.png`, `v11-desktop-balance-kr.png` | 한국어 전환 화면 |
+| **`v11-mobile-tarot-bonus.png`**, `v11-mobile-bonus-toast.png`, `v11-mobile-bonus-locked.png` | 모바일 보너스 카드 해금(클립보드 경로) · 토스트 |
+| **`v11-blob-share-card.png`**, `v11-blob-share-card-ko.png` | v1.1.1 공유 카드 PNG (1080×1920, 불꽃 블롭 메달리온 포함 EN/KR) |
+| **`v11-blob-desktop-archetype.png`**, `v11-blob-desktop-balance.png`, `v11-blob-desktop-bonus-revealed.png`, `v11-blob-mobile.png` | 불꽃 블롭 적용 후 데스크톱(일간 메달리온·부족 오행 콜아웃·보너스 카드) / 모바일 |
+| `v11-blob-qa-report.json`, `run_qa_v11_blob.py`, `make_spirits_opt.py` | 블롭 v1.1 QA 리포트 · 재현 스크립트 · 이미지 최적화 스크립트 |
+| `v11-qa-report.json`, `run_qa_v11.py` | v1.1(SVG 정령) 검증 리포트 · 재현 스크립트 (데모 생일 1995-05-15 10:00만 사용) |
+
+### v1.1.1 불꽃 블롭 QA (`run_qa_v11_blob.py`, 데모 생일 `1995-05-15 10:00`만 사용)
+
+- **콘솔 에러 0 · 페이지 에러 0 · 실패 요청 0 · 가로 넘침 0** (데스크톱 1280px 5개 지점 + 모바일 390px 7개 지점).
+- **블롭 이미지**: 5종 PNG 모두 naturalWidth 256×256 · `<img class="spirit-img">`로 로드(일간 메달리온 66px / 부족 오행 38px / 보너스 카드 32px, 모바일 52px·33px) · `assets/spirits/<element>.png` 경로 · 부유 애니메이션 `spiritFloat` 유지 · 기존 SVG 0개.
+- **공유-해금**: 3장 뽑기 → Share & Unlock → 4번째 카드 공개(`revealed`) · 3장+보너스 4장 중복 없음 · `Save Share Card` 다운로드(saju-byeong-19950515.png, 1080×1920)로도 해금 · 모바일 해금 정상.
+- **공유 카드 PNG**: EN/KR 모두 1080×1920 · 같은 출처 상대경로 `drawImage`로 CORS taint 없음 · 원형 골드 링 안에 블롭 정령 표시.
+- **EN/KR**: `FIRE SPIRIT` ↔ `화 정령`, `Earth Spirit — missing from your chart…` ↔ `토 정령 — 사주에 없는 오행입니다…`, 보너스 닫힘 문구 EN/KR 정상.
 
 `run_qa.py`가 실제로 확인한 것: 콘솔 에러 0 · 페이지 에러 0 · 실패 요청 0 · 390px 가로 넘침 0(랜딩·폼·결과·프리미엄·타로·KR 전환·시각 모름 전 구간), 폰트 로드 4종 true, 빈 제출 에러, 이메일 형식 에러, 웨이트리스트 성공, 6장 덱 중 3장 뽑기 → 해석 3장, 공유 카드 다운로드 파일명, 지표 카운트, KR 전환/복원, 시각 모름 카드.
+
+### v1.1 QA (`run_qa_v11.py`, 데모 생일 `1995-05-15 10:00`만 사용)
+
+- **콘솔 에러 0 · 페이지 에러 0 · 실패 요청 0 · 가로 넘침 0** (데스크톱 1280px 9개 지점 + 모바일 390px 8개 지점 + 정령 시트 1800px).
+- **잠금**: 사주 전 버튼 disabled · 문구 `Share your chart to unlock 1 bonus card` · `LOCKED` 봉인 · 3장 뽑기 후에도 `locked`.
+- **해금 ① Share & Unlock**: 네이티브 공유 스텁 → 토스트 `Shared! Bonus card unlocked ✦` · 공유 텍스트에 요약+URL 포함 / 모바일(클립보드 경로) → `Copied! Bonus card unlocked ✦` + 클립보드 실제 내용 확인 → 봉인 해제 애니메이션 → `revealed` · 3장 + 보너스 4장 중복 없음 · 플립 transform 확인.
+- **해금 ② Save Share Card**: 보너스 패널 저장 버튼 · 결과 화면 `Save share card (PNG)` 둘 다 PNG(1080×1920) 저장 + 자동 해금(`method: share_card`). 3장 뽑기 전에 해금하면 3장 완료 시 자동으로 보너스 카드가 열림.
+- **상태 유지**: 새로고침 → 사주 복원 + 해금 유지(`ready`) → 3장 뽑으면 자동 공개. 같은 사주 `Shuffle & draw again` → `ready` 유지. **새 사주 입력 → 다시 `locked`** → 다시 공유하면 정상 해금.
+- **오행 정령**: 일간 정령 이름이 원소와 일치(EN `Fire Spirit` / KR `화 정령`) · 부족 오행 정령 문구(EN `Earth Spirit — missing from your chart…` / KR `토 정령 — 사주에 없는 오행입니다…`) · 공유 카드 메달리온 EN/KR 정상.
 
 ---
 
@@ -242,6 +278,7 @@ python3 experiments/k-saju-global/qa/run_qa.py
 - **팔레트**: midnight ink `#070811` · moonlight cream `#f2ebdb` · antique gold `#d8b878` / `#f0d59e` · 오행 컬러(Wood `#93d3a7`, Fire `#f28c6f`, Earth `#e2b673`, Metal `#e3e7f0`, Water `#88b7ea`).
 - **타이포**: Cormorant Garamond(디스플레이/이탤릭) · Manrope(본문) · Gowun Batang(한글 제목) · Noto Sans KR(한글 본문) · Noto Serif KR(한자) — 전부 로컬 서브셋(OFL).
 - **모티프**: 보름달 안의 "四柱", 흐르는 구름 선, 반짝이는 별, 세로 오행 컬러 바가 달린 네 기둥 카드, 점선 회전 인장.
+- **v1.1 오행 정령**: 럭셔리 다크·골드 베이스는 그대로 두고, 정령은 작은 메달리온/아이콘 포인트로만 얹음(파스텔 리브랜딩 아님). 정령은 **불꽃 블롭 5남매** 투명 PNG(`assets/spirits/*.png`, 원본 1024px에서 배경 제거 후 256px로 최적화, 5종 230KB). 메달리온·아이콘·보너스 문구 옆은 `<img class="spirit-img">`, 1080×1920 공유 카드는 같은 출처 PNG를 원형 클립 후 `drawImage`. 부유 `spiritFloat` 미세 애니메이션 유지(`prefers-reduced-motion` 시 정지). `element-spirits.js`의 기존 인라인 SVG는 폴백으로 남겨 둠.
 - **마이크로 인터랙션**: 스크롤 리빌(IntersectionObserver), 히어로 타일 부유, 티커 마퀴, 카드 3D 플립(`rotateY` 180→0), 오행 막대 성장 애니메이션, 버튼 글로우 리프트, 모달 스케일 인.
 - **모바일**: 390px에서 4기둥 카드 4열 유지(한자 34px), 슬롯 3장 가로 배치, 덱 6장은 겹쳐서 팬처럼, 타로 해석 1열 스택.
 - **한글 문구를 고칠 때**: `fonts/`의 한글 폰트는 이 사이트에 실제로 쓰인 글자만 서브셋해 둔 것이라, **새 한글 글자를 추가하면 그 글자만 시스템 폰트로 대체**됩니다. 다시 서브셋하려면 Google Fonts CSS API를 `&text=<사이트에 쓰인 모든 한글/한자>` 로 호출해 woff2를 다시 받아 `fonts/`를 교체하면 됩니다(한자 52자 + 한글 595자 기준 파일 5개 ≈ 290KB).

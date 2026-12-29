@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>SAJU. — Korean Four Pillars &amp; Tarot, instantly decoded</title>
-  <meta name="description" content="Korean Four Pillars of Destiny (Saju) and a three-card tarot reading, decoded instantly. Free five-element balance, day-master archetype and 2027 forecast.">
+  <meta name="description" content="Korean Four Pillars of Destiny (Saju) and a three-card tarot reading, decoded instantly. Free five-element balance, day-master archetype, 2027 forecast and a bonus tarot card.">
   <meta name="theme-color" content="#070811">
   <meta property="og:title" content="SAJU. — Korean Four Pillars &amp; Tarot">
   <meta property="og:description" content="Your birth, written in four pillars. Saju + tarot, instantly decoded.">
@@ -21,6 +21,7 @@
   <script src="config.js" defer></script>
   <script src="saju-engine.js" defer></script>
   <script src="tarot-data.js" defer></script>
+  <script src="element-spirits.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -253,6 +254,9 @@
           </div>
         </div>
 
+        <!-- Bonus 4th card — share to unlock (rendered by app.js) -->
+        <div class="bonus reveal" id="bonus" data-state="locked"></div>
+
         <div id="tarot-readings" class="readings" aria-live="polite"></div>
       </div>
     </section>
@@ -270,7 +274,7 @@
         <div class="footer-links">
           <button type="button" id="metrics-btn" class="link-btn" data-i18n="footer.metrics">Local metrics</button>
           <span class="footer-dot" aria-hidden="true">·</span>
-          <span class="footer-ver" data-i18n="footer.version">v0.1 · 7-day experiment</span>
+          <span class="footer-ver" data-i18n="footer.version">v1.1 · 7-day experiment</span>
         </div>
       </div>
     </div>

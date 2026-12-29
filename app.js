@@ -9,6 +9,10 @@
   var cfg = window.SAJU_CONFIG;
   var E = window.SajuEngine;
   var TAROT = window.TarotData;
+  var SPIRITS = window.ElementSpirits;
+  function spiritName(el) { return SPIRITS ? SPIRITS.name(el, state.lang) : elName(el); }
+  function spiritImg(el) { return SPIRITS ? SPIRITS.img(el) : ''; }
+  function spiritSvg(el) { return SPIRITS ? SPIRITS.svg(el) : ''; }
 
   /* ------------------------------------------------------------------ */
   /*  Tiny DOM helpers                                                     */
@@ -33,6 +37,7 @@
     lang: store(cfg.langStorageKey) || 'en',
     saju: null,
     tarot: { picks: [], done: false },
+    bonus: { unlocked: false, cardId: null, reversed: false },
     modalOpen: false
   };
   if (state.lang !== 'ko' && state.lang !== 'en') state.lang = 'en';
@@ -111,6 +116,9 @@
       'result.gap': ' {list} is completely absent — a quiet gap to fill.',
       'result.nogap': 'All five elements are present — a rare, balanced chart.',
       'result.relCombine': '六合', 'result.relClash': '冲', 'result.relPunish': '刑', 'result.relTrine': '三合', 'result.relHalf': '半合', 'result.relStem': '天干合',
+      'result.spiritSub': 'Guardian of your Day Master',
+      'result.gapSpirit.missing': '— missing from your chart. Let this little guardian fill the gap.',
+      'result.gapSpirit.weak': '— the element your chart quietly asks for. Keep this little guardian close in 2027.',
       'premium.eyebrow': 'Full report', 'premium.title': 'The rest of your chart, unlocked.',
       'premium.sub': 'Everything the free reading keeps in the shadows — written for your exact Day Master and 2027 丁未.',
       'premium.c1t': 'Full 2027 Wealth & Career Deep Report', 'premium.c1d': 'Quarter-by-quarter windows, your wealth element, and the three decisions that matter in 2027.',
@@ -135,6 +143,24 @@
       'tarot.w.draws': 'Your chart’s {need} is what {cardName} draws from. You already hold what today’s card is asking for.',
       'tarot.w.pressure': '{cardName}’s {card} presses on the {need} your chart wants. A friction that sharpens — don’t take the shortcut.',
       'tarot.w.shapes': 'Your {need} energy is shaping {cardName}’s {card}. You’re the one steering today — act, don’t wait.',
+      'bonus.label': 'Secret 2027 Signal',
+      'bonus.lockedCopy': 'Share your chart to unlock 1 bonus card',
+      'bonus.lockedSub': 'A hidden 4th card from the Major Arcana — a secret signal for your 2027.',
+      'bonus.share': 'Share & Unlock',
+      'bonus.save': 'Save Share Card',
+      'bonus.hint': 'Share the link or save your result card — either one unseals it.',
+      'bonus.needChart': 'Create your chart above first — then share it to unlock.',
+      'bonus.toastNeedChart': 'Create your chart above first to share it.',
+      'bonus.readyCopy': 'Bonus card unsealed ✦',
+      'bonus.readySub': 'Pick your three cards above — your bonus card turns right after.',
+      'bonus.tagLocked': 'Locked',
+      'bonus.tagReady': 'Unsealed',
+      'bonus.revealEyebrow': 'Bonus card · unlocked',
+      'bonus.close': 'Let your {spirit} carry this {card} energy into 2027.',
+      'bonus.cardAria': 'Secret 2027 Signal card',
+      'bonus.sealedAria': 'Locked bonus card',
+      'share.text': 'My SAJU. reading ✦ {arch} · {stem} {rom} Day Master · {spirit}\n2027 keyword: “{word}”\nDecode yours → {url}',
+      'share.textTarot': 'My tarot on SAJU. ✦ {cards}\nDraw yours → {url}',
       'modal.badge': 'Early access', 'modal.title': 'Full reports are almost here.',
       'modal.body': 'Payment isn’t live yet. Leave your email and we’ll send your invite the moment the $2.99 full report opens — waitlist members get 50% off at launch.',
       'modal.ph': 'you@email.com', 'modal.submit': 'Join the waitlist', 'modal.skip': 'Maybe later', 'modal.sending': 'Joining…',
@@ -143,13 +169,18 @@
       'modal.errEmail': 'Please enter a valid email address.', 'modal.errSend': 'Couldn’t reach the waitlist. Try again in a moment.',
       'footer.tagline': 'Korean Four Pillars of Destiny + Tarot, instantly decoded.',
       'footer.disclaimer': 'For reflection and entertainment only — not medical, legal or financial advice.',
-      'footer.metrics': 'Local metrics', 'footer.version': 'v0.1 · 7-day experiment',
+      'footer.metrics': 'Local metrics', 'footer.version': 'v1.1 · 7-day experiment',
       'metrics.title': 'Local metrics — this browser', 'metrics.sub': 'Everything is stored in localStorage only. Use these numbers during the 7-day test.',
       'metrics.reset': 'Reset counters', 'metrics.close': 'Close', 'metrics.visits': 'Page views', 'metrics.gen': 'Saju generated', 'metrics.tarot': 'Tarot readings',
       'metrics.share': 'Share cards saved', 'metrics.paywall': 'Paywall seen', 'metrics.unlock': 'Unlock clicks', 'metrics.waitlist': 'Waitlist sign-ups',
+      'metrics.bonus': 'Bonus cards unlocked',
       'metrics.rateUnlock': 'Unlock click rate', 'metrics.rateWaitlist': 'Waitlist rate',
       'toast.metricsReset': 'Local metrics cleared.',
-      'toast.copied': 'Copied.', 'toast.restored': 'Welcome back — your last reading is still here.'
+      'toast.copied': 'Copied.', 'toast.restored': 'Welcome back — your last reading is still here.',
+      'toast.bonusUnlocked': 'Copied! Bonus card unlocked ✦',
+      'toast.bonusShared': 'Shared! Bonus card unlocked ✦',
+      'toast.copyFail': 'Could not copy — please copy the address bar link instead.',
+      'toast.shareFail': 'Could not create the share card — please try again.'
     },
     ko: {
       'nav.how': '이용 방법', 'nav.saju': '사주', 'nav.tarot': '타로', 'nav.cta': '사주 보기',
@@ -196,6 +227,9 @@
       'result.gap': ' {list} 기운은 아예 없습니다. 조용히 채워 볼 빈칸입니다.',
       'result.nogap': ' 오행이 모두 있어 드문 균형형입니다.',
       'result.relCombine': '육합', 'result.relClash': '충', 'result.relPunish': '형', 'result.relTrine': '삼합', 'result.relHalf': '반합', 'result.relStem': '천간합',
+      'result.spiritSub': '일간의 수호 정령',
+      'result.gapSpirit.missing': '— 사주에 없는 오행입니다. 이 정령으로 빈자리를 채워보세요.',
+      'result.gapSpirit.weak': '— 조용히 필요한 오행입니다. 2027년에는 이 정령을 곁에 두세요.',
       'premium.eyebrow': '전체 리포트', 'premium.title': '사주판의 나머지를 열어보세요.',
       'premium.sub': '무료 리딩이 가려 놓은 나머지 — 당신의 일간과 2027 정미(丁未)에 맞춰 쓴 심층 리포트.',
       'premium.c1t': '2027 재물·커리어 심층 리포트', 'premium.c1d': '분기별 기회 창, 재물 오행, 2027년에 진짜 중요한 세 가지 결정.',
@@ -220,6 +254,24 @@
       'tarot.w.draws': '사주의 {need} 기운이 {cardName}가 끌어다 쓰는 힘입니다. 오늘 카드가 묻는 것을 이미 가지고 있습니다.',
       'tarot.w.pressure': '{cardName}의 {card} 기운이 사주가 원하는 {need}를 누릅니다. 날카로워지는 마찰 — 지름길은 피하세요.',
       'tarot.w.shapes': '사주의 {need} 기운이 {cardName}의 {card}를 다스립니다. 오늘은 당신이 방향을 쥐고 있습니다. 기다리지 말고 움직이세요.',
+      'bonus.label': '2027 숨은 시그널',
+      'bonus.lockedCopy': '결과를 공유하면 1장 더 뽑을 수 있어요',
+      'bonus.lockedSub': '메이저 아르카나 22장 중 숨겨진 4번째 카드 — 2027년의 비밀 시그널.',
+      'bonus.share': '공유하고 해금하기',
+      'bonus.save': '공유 카드 저장',
+      'bonus.hint': '링크를 공유하거나 결과 카드를 저장하면 봉인이 풀립니다.',
+      'bonus.needChart': '먼저 위에서 사주를 만든 뒤 공유하면 열립니다.',
+      'bonus.toastNeedChart': '먼저 위에서 사주를 만들어 주세요.',
+      'bonus.readyCopy': '보너스 카드 봉인이 풀렸어요 ✦',
+      'bonus.readySub': '위에서 카드 세 장을 고르면 바로 보너스 카드가 열립니다.',
+      'bonus.tagLocked': '잠김',
+      'bonus.tagReady': '해금됨',
+      'bonus.revealEyebrow': '보너스 카드 · 해금됨',
+      'bonus.close': '{spirit}과 함께 이 {card} 기운을 2027년으로 가져가세요.',
+      'bonus.cardAria': '2027 숨은 시그널 카드',
+      'bonus.sealedAria': '잠긴 보너스 카드',
+      'share.text': '내 사주 SAJU. ✦ {arch} · 일간 {stem}({h}) · {spirit}\n2027 키워드: “{word}”\n나도 해보기 → {url}',
+      'share.textTarot': 'SAJU.에서 뽑은 오늘의 타로 ✦ {cards}\n나도 뽑아보기 → {url}',
       'modal.badge': '얼리 액세스', 'modal.title': '전체 리포트가 곧 열립니다.',
       'modal.body': '결제는 아직 준비 중입니다. 이메일을 남겨주시면 $2.99 전체 리포트가 열리는 순간 초대해 드릴게요. 대기 명단 참여자는 오픈 시 50% 할인됩니다.',
       'modal.ph': 'you@email.com', 'modal.submit': '대기 명단 참여하기', 'modal.skip': '나중에', 'modal.sending': '등록 중…',
@@ -228,13 +280,18 @@
       'modal.errEmail': '올바른 이메일 주소를 입력해 주세요.', 'modal.errSend': '웨이트리스트에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.',
       'footer.tagline': '한국 사주팔자와 타로를 단 몇 초 만에 해독합니다.',
       'footer.disclaimer': '재미와 성찰을 위한 콘텐츠이며 의학·법률·재무 자문이 아닙니다.',
-      'footer.metrics': '로컬 지표', 'footer.version': 'v0.1 · 7일 실험',
+      'footer.metrics': '로컬 지표', 'footer.version': 'v1.1 · 7일 실험',
       'metrics.title': '로컬 지표 — 이 브라우저', 'metrics.sub': '모든 수치는 이 브라우저의 localStorage에만 저장됩니다. 7일 테스트 동안 이 숫자를 보세요.',
       'metrics.reset': '카운터 초기화', 'metrics.close': '닫기', 'metrics.visits': '페이지 방문', 'metrics.gen': '사주 생성', 'metrics.tarot': '타로 리딩',
       'metrics.share': '공유 카드 저장', 'metrics.paywall': '페이월 노출', 'metrics.unlock': '언락 클릭', 'metrics.waitlist': '웨이트리스트 등록',
+      'metrics.bonus': '보너스 카드 해금',
       'metrics.rateUnlock': '언락 클릭률', 'metrics.rateWaitlist': '웨이트리스트 전환율',
       'toast.metricsReset': '로컬 지표를 초기화했습니다.',
-      'toast.copied': '복사했습니다.', 'toast.restored': '다시 오셨네요 — 지난 리딩이 그대로 남아 있습니다.'
+      'toast.copied': '복사했습니다.', 'toast.restored': '다시 오셨네요 — 지난 리딩이 그대로 남아 있습니다.',
+      'toast.bonusUnlocked': '복사했어요! 보너스 카드 해금 ✦',
+      'toast.bonusShared': '공유 완료! 보너스 카드 해금 ✦',
+      'toast.copyFail': '복사에 실패했어요. 주소창 링크를 복사해 주세요.',
+      'toast.shareFail': '공유 카드를 만들지 못했어요. 다시 시도해 주세요.'
     }
   };
 
@@ -263,8 +320,8 @@
       : 'SAJU. — Korean Four Pillars & Tarot, instantly decoded';
     var md = document.querySelector('meta[name="description"]');
     if (md) md.setAttribute('content', state.lang === 'ko'
-      ? '사주팔자(사주)와 타로 3장을 무료로 즉시 해독합니다. 오행 밸런스, 일간 아키타입, 2027년 운세까지.'
-      : 'Korean Four Pillars of Destiny (Saju) and a three-card tarot reading, decoded instantly. Free five-element balance, day-master archetype and 2027 forecast.');
+      ? '사주팔자(사주)와 타로 3장을 무료로 즉시 해독합니다. 오행 밸런스, 일간 아키타입, 2027년 운세, 보너스 타로 카드까지.'
+      : 'Korean Four Pillars of Destiny (Saju) and a three-card tarot reading, decoded instantly. Free five-element balance, day-master archetype, 2027 forecast and a bonus tarot card.');
   }
 
   function setLang(lang, silent) {
@@ -278,6 +335,7 @@
     // Re-render dynamic areas in the new language
     if (state.saju) renderSaju(state.saju, { keepScroll: true });
     if (state.tarot.picks.length) renderTarotReadings();
+    renderBonus();
     updateModalTexts();
     updateMetricsDrawer();
     updatePickHint();
@@ -308,7 +366,7 @@
 
   var METRIC_ROWS = [
     ['page_view', 'metrics.visits'], ['saju_generate', 'metrics.gen'], ['tarot_draw', 'metrics.tarot'],
-    ['share_download', 'metrics.share'], ['paywall_view', 'metrics.paywall'],
+    ['share_download', 'metrics.share'], ['bonus_unlock', 'metrics.bonus'], ['paywall_view', 'metrics.paywall'],
     ['unlock_click', 'metrics.unlock'], ['waitlist_submit', 'metrics.waitlist']
   ];
 
@@ -478,6 +536,7 @@
 
     state.saju = res;
     store(cfg.resultStorageKey, res);
+    syncBonusForSaju();
     renderSaju(res, { scroll: true });
     if (state.tarot.picks.length) renderTarotReadings();
     track('saju_generate', {
@@ -623,6 +682,13 @@
       : tgStem.en + ' (丁) · ' + tgBranch.en + ' (己)';
     var relNote = E.relationNote(res.relations2027, state.lang);
 
+    // v1.1 — element guardian spirits
+    var dmSpirit = spiritName(dmEl);
+    var missingEls = E.ELEMENT_ORDER.filter(function (k) { return (res.elements[k] || 0) === 0; });
+    var gapEl = missingEls.length ? missingEls[0] : res.balanceElement;
+    var gapKind = missingEls.length ? 'missing' : 'weak';
+    var gapSpirit = spiritName(gapEl);
+
     var html = '' +
       '<div class="result reveal">' +
         '<header class="result-head">' +
@@ -655,11 +721,22 @@
               }).join('') +
             '</ul>' +
             '<p class="balance-note"><span class="str-chip">' + esc(t('result.str.' + res.strength)) + '</span>' + esc(balance.bal) + '</p>' +
+            '<div class="gap-spirit" style="--c:' + E.ELEMENTS[gapEl].color + '">' +
+              '<span class="gap-spirit-ico" aria-hidden="true">' + spiritImg(gapEl) + '</span>' +
+              '<span class="gap-spirit-text"><b>' + esc(gapSpirit) + '</b> ' + esc(t('result.gapSpirit.' + gapKind, { el: elName(gapEl) })) + '</span>' +
+            '</div>' +
           '</div>' +
         '</div>' +
 
         '<div class="archetype glass reveal">' +
-          '<div class="archetype-seal" aria-hidden="true"><span>' + arch.glyph + '</span></div>' +
+          '<div class="archetype-side">' +
+            '<div class="archetype-seal" aria-hidden="true"><span>' + arch.glyph + '</span></div>' +
+            '<div class="dm-spirit" style="--c:' + E.ELEMENTS[dmEl].color + '">' +
+              '<span class="dm-spirit-medal" aria-hidden="true">' + spiritImg(dmEl) + '</span>' +
+              '<b class="dm-spirit-name">' + esc(dmSpirit) + '</b>' +
+              '<span class="dm-spirit-sub">' + esc(t('result.spiritSub')) + '</span>' +
+            '</div>' +
+          '</div>' +
           '<div class="archetype-body">' +
             '<p class="eyebrow">' + esc(t('result.archetypeEyebrow')) + '</p>' +
             '<h3>' + esc(L(arch.name)) + ' <span class="arch-h">' + arch.glyph + ' · ' + esc(polLabel(st.polarity)) + ' ' + esc(elName(dmEl)) + '</span></h3>' +
@@ -736,6 +813,7 @@
       }, 120);
     });
     observePaywall();
+    renderBonus();
 
     if (opts.scroll) {
       setTimeout(function () {
@@ -857,6 +935,63 @@
     ctx.restore();
   }
 
+  function hexToRgba(hex, a) {
+    var h = String(hex || '').replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h, 16);
+    if (isNaN(n)) return 'rgba(240,213,158,' + a + ')';
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+
+  var spiritImgCache = {};
+  function loadSpiritImage(el) {
+    if (spiritImgCache[el]) return Promise.resolve(spiritImgCache[el]);
+    return new Promise(function (resolve) {
+      var src = SPIRITS && SPIRITS.imgSrc ? SPIRITS.imgSrc(el) : '';
+      if (!src) { resolve(null); return; }
+      var img = new Image();
+      img.decoding = 'async';
+      img.onload = function () { spiritImgCache[el] = img; resolve(img); };
+      img.onerror = function () { resolve(null); };
+      img.src = src;
+    });
+  }
+
+  async function drawSpiritMedallion(ctx, el, cx, cy, size) {
+    var col = (E.ELEMENTS[el] && E.ELEMENTS[el].color) || '#f0d59e';
+    var R = size * 0.50;
+    ctx.save();
+    var halo = ctx.createRadialGradient(cx, cy, R * 0.6, cx, cy, size * 0.85);
+    halo.addColorStop(0, hexToRgba(col, .34));
+    halo.addColorStop(.55, hexToRgba(col, .10));
+    halo.addColorStop(1, hexToRgba(col, 0));
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(cx, cy, size * 0.85, 0, Math.PI * 2); ctx.fill();
+
+    /* dark coin backing + gold ring */
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(14,17,32,.92)'; ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(216,184,120,.72)'; ctx.stroke();
+
+    /* dashed outer orbit ring */
+    ctx.strokeStyle = 'rgba(216,184,120,.30)'; ctx.lineWidth = 1.8;
+    try { ctx.setLineDash([2, 8]); } catch (e) {}
+    ctx.beginPath(); ctx.arc(cx, cy, R * 1.16, 0, Math.PI * 2); ctx.stroke();
+    try { ctx.setLineDash([]); } catch (e) {}
+
+    /* blob spirit clipped inside the gold ring */
+    var img = await loadSpiritImage(el);
+    if (img) {
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cx, cy, R - 3, 0, Math.PI * 2); ctx.clip();
+      var side = R * 2 * 0.98;
+      ctx.drawImage(img, cx - side / 2, cy - side / 2, side, side);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   async function ensureFonts() {
     if (!document.fonts || !document.fonts.load) return;
     var specs = [
@@ -934,6 +1069,12 @@
 
     // moon
     drawMoon(ctx, 815, 300, 165);
+
+    // v1.1 — Day Master guardian spirit medallion
+    var spiritEl = E.STEMS[res.dayMaster].element;
+    await drawSpiritMedallion(ctx, spiritEl, 188, 368, 152);
+    drawText(ctx, spiritName(spiritEl).toUpperCase(), 188, 492, { font: fBody(19, 700), fill: '#d8b878', align: 'center', ls: state.lang === 'ko' ? 3 : 5 });
+    drawText(ctx, t('result.spiritSub'), 188, 518, { font: fBody(17, 500), fill: '#f2ebdb', align: 'center', alpha: .55, ls: state.lang === 'ko' ? 0 : 1 });
 
     // top bar
     drawText(ctx, 'SAJU.', 84, 148, { font: '600 68px ' + F_SERIF, fill: '#f2ebdb', ls: 3 });
@@ -1022,12 +1163,8 @@
     return c;
   }
 
-  async function onShareClick() {
-    if (!state.saju) return;
-    var btn = $('#share-btn');
-    var label = btn ? btn.querySelector('span') : null;
-    if (btn) btn.disabled = true;
-    if (label) label.textContent = t('result.shareBusy');
+  async function saveShareCard() {
+    if (!state.saju) return false;
     try {
       var canvas = await renderShareCardCanvas(state.saju);
       var blob = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/png'); });
@@ -1042,13 +1179,263 @@
       a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
       track('share_download', { lang: state.lang, dm: state.saju.dayMaster });
-      showToast(t('result.shareDone'));
+      return true;
     } catch (err) {
-      showToast('Could not create the share card — please try again.');
+      return false;
+    }
+  }
+
+  async function onShareClick() {
+    if (!state.saju) return;
+    var btn = $('#share-btn');
+    var label = btn ? btn.querySelector('span') : null;
+    if (btn) btn.disabled = true;
+    if (label) label.textContent = t('result.shareBusy');
+    try {
+      var ok = await saveShareCard();
+      if (ok) {
+        showToast(t('result.shareDone'));
+        if (!state.bonus.unlocked) unlockBonus('share_card');
+      } else {
+        showToast(t('toast.shareFail'));
+      }
     } finally {
       if (btn) btn.disabled = false;
       if (label) label.textContent = t('result.shareBtn');
     }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  v1.1 — Share-to-unlock bonus card (4th tarot card)                   */
+  /* ------------------------------------------------------------------ */
+  function sajuSig(res) {
+    if (!res || !res.pillars) return '';
+    var p = res.pillars;
+    var parts = ['year', 'month', 'day', 'hour'].map(function (k) {
+      return p[k] ? p[k].stem + '.' + p[k].branch : '-';
+    });
+    return parts.join('_') + '_' + res.input.year + '-' + res.input.month + '-' + res.input.day + '-' + (res.input.hourKnown ? res.input.hour : 'x');
+  }
+
+  function shareUrl() { return location.origin + location.pathname; }
+
+  function buildShareText() {
+    var url = shareUrl();
+    if (state.saju) {
+      var res = state.saju;
+      var arch = E.ARCHETYPES[res.dayMaster];
+      var st = E.STEMS[res.dayMaster];
+      var spirit = spiritName(st.element);
+      var word = L(arch.forecast.word);
+      if (state.lang === 'ko') {
+        return t('share.text', { arch: L(arch.name), stem: st.ko, h: st.h, rom: st.rom, spirit: spirit, word: word, url: url });
+      }
+      return t('share.text', { arch: L(arch.name), stem: st.h, rom: st.rom, spirit: spirit, word: word, url: url });
+    }
+    var cards = state.tarot.picks.map(function (p) {
+      var c = cardById(p.cardId);
+      return state.lang === 'ko' ? c.nameKo : c.name;
+    }).join(' · ') || 'SAJU.';
+    return t('share.textTarot', { cards: cards, url: url });
+  }
+
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (e) { /* fall through to the legacy path */ }
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  function bonusState() {
+    if (!state.bonus.unlocked) return 'locked';
+    if (state.tarot.done && state.bonus.cardId != null) return 'revealed';
+    return 'ready';
+  }
+
+  function syncBonusForSaju() {
+    var sig = state.saju ? sajuSig(state.saju) : '';
+    var rec = storeJson(cfg.bonusStorageKey);
+    if (sig && rec && rec.sig === sig) {
+      state.bonus.unlocked = true;
+    } else {
+      state.bonus.unlocked = false;
+      if (rec) { try { localStorage.removeItem(cfg.bonusStorageKey); } catch (e) {} }
+    }
+    if (state.bonus.unlocked && state.tarot.done) {
+      if (state.bonus.cardId == null) chooseBonus();
+    } else if (!state.bonus.unlocked || !state.tarot.done) {
+      state.bonus.cardId = null;
+      state.bonus.reversed = false;
+    }
+  }
+
+  function chooseBonus() {
+    if (!state.bonus.unlocked || !state.tarot.done) return;
+    if (state.bonus.cardId != null) return;
+    var used = {};
+    state.tarot.picks.forEach(function (p) { used[p.cardId] = true; });
+    var pool = TAROT.cards.filter(function (c) { return !used[c.id]; });
+    if (!pool.length) return;
+    var c = pool[Math.floor(Math.random() * pool.length)];
+    state.bonus.cardId = c.id;
+    state.bonus.reversed = Math.random() < 0.32;
+    track('bonus_reveal', { card: c.id + (state.bonus.reversed ? 'r' : 'u'), lang: state.lang });
+  }
+
+  function bonusSealHTML(isReady) {
+    var lockSvg = isReady
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8.5 10.5V7.4a4 4 0 0 1 7.6-1.5"/><circle cx="12" cy="15.5" r="1.5" fill="currentColor" stroke="none"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8.5 10.5V7.2a3.7 3.7 0 0 1 7.4 0v3.3"/><circle cx="12" cy="15.5" r="1.5" fill="currentColor" stroke="none"/></svg>';
+    return '<div class="bonus-seal' + (isReady ? ' is-ready' : '') + '">' +
+      '<div class="bonus-seal-art" aria-hidden="true">' + TAROT.backSvg + '</div>' +
+      '<span class="bonus-seal-ring" aria-hidden="true"></span>' +
+      '<span class="bonus-seal-lock" aria-hidden="true">' + lockSvg + '</span>' +
+      '<span class="bonus-seal-tag">' + esc(t(isReady ? 'bonus.tagReady' : 'bonus.tagLocked')) + '</span>' +
+      '</div>';
+  }
+
+  function bonusInfoHTML(st) {
+    if (st === 'revealed') {
+      var c = cardById(state.bonus.cardId);
+      var name = state.lang === 'ko' ? c.nameKo : c.name;
+      var kw = state.lang === 'ko' ? c.keywordsKo : c.keywords;
+      var meaning = state.bonus.reversed
+        ? (state.lang === 'ko' ? c.reversedKo : c.reversed)
+        : (state.lang === 'ko' ? c.uprightKo : c.upright);
+      var el = state.saju ? state.saju.balanceElement : tarotEl(c.element).five;
+      return '<p class="bonus-eyebrow"><span aria-hidden="true">✦</span>' + esc(t('bonus.revealEyebrow')) + '</p>' +
+        '<div class="bonus-reveal-head">' +
+          '<h3 class="bonus-title">' + esc(name) + ' <span class="bonus-roman">' + c.roman + '</span></h3>' +
+          '<span class="badge ' + (state.bonus.reversed ? 'badge--rev' : 'badge--up') + '">' + esc(t(state.bonus.reversed ? 'tarot.reversed' : 'tarot.upright')) + '</span>' +
+        '</div>' +
+        '<p class="reading-kw bonus-kw">' + esc(kw.join(' · ')) + '</p>' +
+        '<p class="bonus-text">' + esc(meaning) + '</p>' +
+        '<p class="bonus-close"><span class="bonus-close-ico" aria-hidden="true">' + spiritImg(el) + '</span>' +
+          '<span>' + esc(t('bonus.close', { spirit: spiritName(el), card: tarotElName(c.element) })) + '</span></p>';
+    }
+    if (st === 'ready') {
+      return '<h3 class="bonus-title">' + esc(t('bonus.readyCopy')) + '</h3>' +
+        '<p class="bonus-sub">' + esc(t('bonus.readySub')) + '</p>';
+    }
+    var noSaju = !state.saju;
+    return '<h3 class="bonus-title">' + esc(t('bonus.lockedCopy')) + '</h3>' +
+      '<p class="bonus-sub">' + esc(t('bonus.lockedSub')) + '</p>' +
+      '<div class="bonus-actions">' +
+        '<button type="button" id="bonus-share-btn" class="btn btn-gold"' + (noSaju ? ' disabled' : '') + '><span aria-hidden="true">↗</span><span>' + esc(t('bonus.share')) + '</span></button>' +
+        '<button type="button" id="bonus-save-btn" class="btn btn-line"' + (noSaju ? ' disabled' : '') + '><span>' + esc(t('bonus.save')) + '</span></button>' +
+      '</div>' +
+      '<p class="bonus-hint">' + esc(t(noSaju ? 'bonus.needChart' : 'bonus.hint')) + '</p>';
+  }
+
+  function renderBonus(opts) {
+    opts = opts || {};
+    var box = $('#bonus');
+    if (!box) return;
+    var st = bonusState();
+    box.setAttribute('data-state', st);
+
+    var cardHtml;
+    if (st === 'revealed') {
+      var c = cardById(state.bonus.cardId);
+      cardHtml = '<div class="slot-card-inner' + (state.bonus.reversed ? ' is-reversed' : '') + '">' + cardFaceHTML(c, state.bonus.reversed) + '</div>';
+    } else {
+      cardHtml = bonusSealHTML(st === 'ready');
+    }
+    if (opts.unsealing) cardHtml = bonusSealHTML(false);
+
+    box.innerHTML =
+      '<div class="bonus-card-col">' +
+        '<p class="slot-label bonus-label"><span>04</span><b>' + esc(t('bonus.label')) + '</b></p>' +
+        '<div class="bonus-card' + (opts.unsealing ? ' is-unsealing' : '') + '" id="bonus-card" role="img" aria-label="' + esc(st === 'revealed' ? t('bonus.cardAria') : t('bonus.sealedAria')) + '">' + cardHtml + '</div>' +
+      '</div>' +
+      '<div class="bonus-info">' + bonusInfoHTML(opts.unsealing ? 'locked' : st) + '</div>';
+  }
+
+  function unlockBonus(method, opts) {
+    if (!state.saju) return;
+    opts = opts || {};
+    if (state.bonus.unlocked) return;
+    state.bonus.unlocked = true;
+    try { localStorage.setItem(cfg.bonusStorageKey, JSON.stringify({ sig: sajuSig(state.saju), at: Date.now() })); } catch (e) {}
+    track('bonus_unlock', { method: method, lang: state.lang });
+    if (opts.instant || prefersReducedMotion()) {
+      if (state.tarot.done) chooseBonus();
+      renderBonus();
+      return;
+    }
+    // seal-break animation → then reveal (or wait for the 3-card draw)
+    renderBonus({ unsealing: true });
+    setTimeout(function () {
+      if (state.tarot.done) chooseBonus();
+      renderBonus();
+    }, 900);
+  }
+
+  async function onBonusShare() {
+    if (!state.saju) { showToast(t('bonus.toastNeedChart')); return; }
+    if (state.bonus.unlocked) return;
+    var text = buildShareText();
+    track('bonus_share_click', { hasNativeShare: !!(navigator.share) });
+    var shared = false;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'SAJU. — Korean Four Pillars & Tarot', text: text });
+        shared = true;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    if (shared) {
+      showToast(t('toast.bonusShared'));
+      unlockBonus('share');
+      return;
+    }
+    var ok = await copyText(text);
+    if (!ok) { showToast(t('toast.copyFail')); return; }
+    showToast(t('toast.bonusUnlocked'));
+    unlockBonus('clipboard');
+  }
+
+  async function onBonusSave() {
+    if (!state.saju) { showToast(t('bonus.toastNeedChart')); return; }
+    var btn = $('#bonus-save-btn');
+    if (btn) btn.disabled = true;
+    try {
+      var ok = await saveShareCard();
+      if (ok) {
+        showToast(t('toast.bonusUnlocked'));
+        unlockBonus('share_card');
+      } else {
+        showToast(t('toast.shareFail'));
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function initBonus() {
+    var box = $('#bonus');
+    if (!box) return;
+    box.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('button') : null;
+      if (!btn || btn.disabled) return;
+      if (btn.id === 'bonus-share-btn') onBonusShare();
+      else if (btn.id === 'bonus-save-btn') onBonusSave();
+    });
+    renderBonus();
   }
 
   /* ------------------------------------------------------------------ */
@@ -1102,6 +1489,9 @@
     if (resetBtn) resetBtn.hidden = true;
     var hint = $('#pick-hint');
     if (hint) hint.textContent = t('tarot.pickDefault') + ' — ' + t('tarot.tapHint');
+    state.bonus.cardId = null;
+    state.bonus.reversed = false;
+    renderBonus();
     if (animate) track('tarot_reset', {});
     initReveal();
   }
@@ -1145,6 +1535,8 @@
       if (hint) hint.textContent = t('tarot.readEyebrow');
       setTimeout(function () {
         renderTarotReadings();
+        if (state.bonus.unlocked) chooseBonus();
+        renderBonus();
         var resetBtn = $('#tarot-reset');
         if (resetBtn) resetBtn.hidden = false;
         var readings = $('#tarot-readings');
@@ -1383,17 +1775,20 @@
     initForm();
     initLangButtons();
     initTarot();
+    initBonus();
     initModal();
     initReveal();
     onScroll();
     track('page_view', { lang: state.lang, ref: document.referrer || 'direct' });
 
-    // restore last reading (localStorage)
+    // restore last reading (localStorage) + share-to-unlock state for that chart
     var saved = storeJson(cfg.resultStorageKey);
     if (saved && saved.pillars && typeof saved.dayMaster === 'number') {
       state.saju = saved;
-      renderSaju(saved, { scroll: false });
     }
+    syncBonusForSaju();
+    if (state.saju) renderSaju(state.saju, { scroll: false });
+    renderBonus();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
@@ -1405,6 +1800,10 @@
     setLang: setLang,
     submitSaju: submitSaju,
     resetTarot: resetTarot,
+    unlockBonus: unlockBonus,
+    renderBonus: renderBonus,
+    buildShareText: buildShareText,
+    saveShareCard: saveShareCard,
     renderShareCardCanvas: renderShareCardCanvas,
     shareCardDataURL: async function () {
       var c = await renderShareCardCanvas(state.saju);
