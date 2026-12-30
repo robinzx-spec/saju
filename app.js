@@ -38,6 +38,7 @@
     saju: null,
     tarot: { picks: [], done: false },
     bonus: { unlocked: false, cardId: null, reversed: false },
+    daily: { date: '', used: 0, shareUnlocked: false },
     modalOpen: false
   };
   if (state.lang !== 'ko' && state.lang !== 'en') state.lang = 'en';
@@ -169,18 +170,37 @@
       'modal.errEmail': 'Please enter a valid email address.', 'modal.errSend': 'Couldn’t reach the waitlist. Try again in a moment.',
       'footer.tagline': 'Korean Four Pillars of Destiny + Tarot, instantly decoded.',
       'footer.disclaimer': 'For reflection and entertainment only — not medical, legal or financial advice.',
-      'footer.metrics': 'Local metrics', 'footer.version': 'v1.1 · 7-day experiment',
-      'metrics.title': 'Local metrics — this browser', 'metrics.sub': 'Everything is stored in localStorage only. Use these numbers during the 7-day test.',
+      'footer.metrics': 'Local metrics', 'footer.version': 'v1.2 · 7-day experiment',
+      'metrics.title': 'Local metrics — this browser', 'metrics.sub': 'Everything in this drawer is stored in localStorage only. Anonymous, cookie-less pageviews and events go to the public visitor dashboard.',
+      'metrics.extLink': 'All visitors — public dashboard ↗',
       'metrics.reset': 'Reset counters', 'metrics.close': 'Close', 'metrics.visits': 'Page views', 'metrics.gen': 'Saju generated', 'metrics.tarot': 'Tarot readings',
       'metrics.share': 'Share cards saved', 'metrics.paywall': 'Paywall seen', 'metrics.unlock': 'Unlock clicks', 'metrics.waitlist': 'Waitlist sign-ups',
       'metrics.bonus': 'Bonus cards unlocked',
+      'metrics.shareUnlock': 'Extra readings unlocked (share)', 'metrics.limitHit': 'Daily limit hits',
       'metrics.rateUnlock': 'Unlock click rate', 'metrics.rateWaitlist': 'Waitlist rate',
       'toast.metricsReset': 'Local metrics cleared.',
       'toast.copied': 'Copied.', 'toast.restored': 'Welcome back — your last reading is still here.',
       'toast.bonusUnlocked': 'Copied! Bonus card unlocked ✦',
       'toast.bonusShared': 'Shared! Bonus card unlocked ✦',
       'toast.copyFail': 'Could not copy — please copy the address bar link instead.',
-      'toast.shareFail': 'Could not create the share card — please try again.'
+      'toast.shareFail': 'Could not create the share card — please try again.',
+      'quota.count': '{used}/{max} used',
+      'quota.freeSub': '1 free reading ready today ✦',
+      'quota.shareSub': 'Share to unlock 1 more reading today',
+      'quota.shareBtn': 'Share & unlock',
+      'quota.extraSub': '1 extra unlocked — your 2nd reading is ready ✦',
+      'quota.doneSub': '2/2 done for today · resets after midnight',
+      'quota.unlockBtn': 'Unlock unlimited — $2.99',
+      'quota.toastShareReading': 'Shared ✦ 1 more reading unlocked today',
+      'quota.toastShareBoth': 'Shared ✦ 1 more reading unlocked + bonus card unsealed',
+      'quota.limitShareTitle': 'Today’s free reading is used',
+      'quota.limitShareBody': 'Share your result to unlock 1 more reading today — or come back after midnight for a fresh free reading.',
+      'quota.limitShareBtn': 'Share & unlock 1 more',
+      'quota.limitDoneTitle': '2/2 done for today ✦',
+      'quota.limitDoneBody': 'You’ve used both readings for today. Fresh free readings reset after midnight — or unlock unlimited readings and the full report now.',
+      'quota.limitDoneBtn': 'Unlock unlimited — $2.99',
+      'quota.limitLater': 'Maybe later',
+      'quota.shareNeedChart': 'Make your chart above first — then share it to unlock.'
     },
     ko: {
       'nav.how': '이용 방법', 'nav.saju': '사주', 'nav.tarot': '타로', 'nav.cta': '사주 보기',
@@ -280,18 +300,37 @@
       'modal.errEmail': '올바른 이메일 주소를 입력해 주세요.', 'modal.errSend': '웨이트리스트에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.',
       'footer.tagline': '한국 사주팔자와 타로를 단 몇 초 만에 해독합니다.',
       'footer.disclaimer': '재미와 성찰을 위한 콘텐츠이며 의학·법률·재무 자문이 아닙니다.',
-      'footer.metrics': '로컬 지표', 'footer.version': 'v1.1 · 7일 실험',
-      'metrics.title': '로컬 지표 — 이 브라우저', 'metrics.sub': '모든 수치는 이 브라우저의 localStorage에만 저장됩니다. 7일 테스트 동안 이 숫자를 보세요.',
+      'footer.metrics': '로컬 지표', 'footer.version': 'v1.2 · 7일 실험',
+      'metrics.title': '로컬 지표 — 이 브라우저', 'metrics.sub': '이 창의 수치는 이 브라우저의 localStorage에만 저장됩니다. 익명·쿠키 없는 방문 수와 이벤트는 공개 방문 통계 대시보드에 집계됩니다.',
+      'metrics.extLink': '전체 방문자 — 공개 대시보드 ↗',
       'metrics.reset': '카운터 초기화', 'metrics.close': '닫기', 'metrics.visits': '페이지 방문', 'metrics.gen': '사주 생성', 'metrics.tarot': '타로 리딩',
       'metrics.share': '공유 카드 저장', 'metrics.paywall': '페이월 노출', 'metrics.unlock': '언락 클릭', 'metrics.waitlist': '웨이트리스트 등록',
       'metrics.bonus': '보너스 카드 해금',
+      'metrics.shareUnlock': '공유 해금(추가 1회)', 'metrics.limitHit': '일일 한도 도달',
       'metrics.rateUnlock': '언락 클릭률', 'metrics.rateWaitlist': '웨이트리스트 전환율',
       'toast.metricsReset': '로컬 지표를 초기화했습니다.',
       'toast.copied': '복사했습니다.', 'toast.restored': '다시 오셨네요 — 지난 리딩이 그대로 남아 있습니다.',
       'toast.bonusUnlocked': '복사했어요! 보너스 카드 해금 ✦',
       'toast.bonusShared': '공유 완료! 보너스 카드 해금 ✦',
       'toast.copyFail': '복사에 실패했어요. 주소창 링크를 복사해 주세요.',
-      'toast.shareFail': '공유 카드를 만들지 못했어요. 다시 시도해 주세요.'
+      'toast.shareFail': '공유 카드를 만들지 못했어요. 다시 시도해 주세요.',
+      'quota.count': '{used}/{max} 사용',
+      'quota.freeSub': '오늘 무료 사주 1회 준비됨 ✦',
+      'quota.shareSub': '결과를 공유하면 오늘 1회 더 볼 수 있어요',
+      'quota.shareBtn': '공유하고 1회 더 받기',
+      'quota.extraSub': '1회 추가 해금 — 두 번째 사주를 볼 수 있어요 ✦',
+      'quota.doneSub': '오늘 2/2 완료 · 자정에 다시 열려요',
+      'quota.unlockBtn': '무제한 열기 — $2.99',
+      'quota.toastShareReading': '공유 완료 ✦ 오늘 1회 더 볼 수 있어요',
+      'quota.toastShareBoth': '공유 완료 ✦ 오늘 1회 더 볼 수 있어요 + 보너스 카드 해금',
+      'quota.limitShareTitle': '오늘의 무료 사주를 다 봤어요',
+      'quota.limitShareBody': '결과를 공유하면 오늘 1회 더 사주를 볼 수 있어요. 아니면 자정이 지나면 다시 무료로 볼 수 있어요.',
+      'quota.limitShareBtn': '공유하고 1회 더 보기',
+      'quota.limitDoneTitle': '오늘 2/2 모두 봤어요 ✦',
+      'quota.limitDoneBody': '오늘 볼 수 있는 두 번을 모두 썼어요. 자정이 지나면 무료 횟수가 다시 열려요 — 아니면 지금 무제한 사주와 전체 리포트를 열 수 있어요.',
+      'quota.limitDoneBtn': '무제한으로 열기 — $2.99',
+      'quota.limitLater': '나중에',
+      'quota.shareNeedChart': '먼저 위에서 사주를 만든 뒤 공유해 주세요.'
     }
   };
 
@@ -336,6 +375,7 @@
     if (state.saju) renderSaju(state.saju, { keepScroll: true });
     if (state.tarot.picks.length) renderTarotReadings();
     renderBonus();
+    renderQuota();
     updateModalTexts();
     updateMetricsDrawer();
     updatePickHint();
@@ -364,10 +404,226 @@
   }
   window.sajuMetrics = function () { return loadMetrics(); };
 
+  /* ------------------------------------------------------------------ */
+  /*  External visitor analytics — GoatCounter (0원, cookie-less)          */
+  /* ------------------------------------------------------------------ */
+  var gcQueue = [];
+  var gcReady = false;
+
+  function initAnalytics() {
+    var endpoint = cfg.analyticsEndpoint || '';
+    var script = cfg.analyticsScript || '';
+    if (!endpoint || !script || window.__sajuAnalyticsInit) return;
+    window.__sajuAnalyticsInit = true;
+    window.goatcounter = window.goatcounter || {};
+    window.goatcounter.no_onload = false; // auto-count the pageview
+    if (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
+      window.goatcounter.allow_local = true; // so local QA sees its real test pings
+    }
+    var s = document.createElement('script');
+    s.async = true;
+    s.src = script;
+    s.setAttribute('data-goatcounter', endpoint);
+    s.onload = function () { gcReady = true; flushExt(); };
+    document.head.appendChild(s);
+  }
+
+  function extTrack(path) {
+    if (!cfg.analyticsEndpoint || !path) return;
+    gcQueue.push({ path: path, title: path, event: true });
+    flushExt();
+  }
+
+  function flushExt() {
+    if (!gcReady || !window.goatcounter || typeof window.goatcounter.count !== 'function') return;
+    while (gcQueue.length) {
+      try { window.goatcounter.count(gcQueue.shift()); } catch (e) { break; }
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Daily reading quota — 1 free, +1 after sharing (local date)           */
+  /* ------------------------------------------------------------------ */
+  function localDateKey() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+
+  function loadDaily() {
+    var today = localDateKey();
+    var rec = storeJson(cfg.dailyStorageKey);
+    if (!rec || typeof rec !== 'object' || rec.date !== today) {
+      rec = { date: today, used: 0, shareUnlocked: false };
+      try { localStorage.setItem(cfg.dailyStorageKey, JSON.stringify(rec)); } catch (e) {}
+    }
+    rec.used = Math.max(0, Math.min(99, Number(rec.used) || 0));
+    rec.shareUnlocked = !!rec.shareUnlocked;
+    return rec;
+  }
+
+  function saveDaily(rec) {
+    state.daily = rec;
+    try { localStorage.setItem(cfg.dailyStorageKey, JSON.stringify(rec)); } catch (e) {}
+  }
+
+  function refreshDaily() {
+    state.daily = loadDaily();
+    return state.daily;
+  }
+
+  function dailyStatus() {
+    var d = refreshDaily();
+    var free = Number(cfg.dailyFreeLimit) || 1;
+    var max = Number(cfg.dailyMaxLimit) || 2;
+    if (max < free) max = free;
+    var mode;
+    if (d.used >= max) mode = 'done';
+    else if (d.used < free) mode = 'free';
+    else if (d.shareUnlocked) mode = 'extra';
+    else mode = 'share';
+    return {
+      date: d.date, used: d.used, free: free, max: max,
+      shareUnlocked: d.shareUnlocked, mode: mode,
+      canRead: mode === 'free' || mode === 'extra'
+    };
+  }
+
+  function consumeReading() {
+    var rec = refreshDaily();
+    rec.used = Math.min(Number(cfg.dailyMaxLimit) || 2, rec.used + 1);
+    rec.lastReadAt = Date.now();
+    saveDaily(rec);
+    return rec;
+  }
+
+  function unlockDailyShare(method) {
+    var rec = refreshDaily();
+    if (rec.used < 1 || rec.shareUnlocked || rec.used >= (Number(cfg.dailyMaxLimit) || 2)) return false;
+    rec.shareUnlocked = true;
+    rec.shareMethod = method || 'share';
+    rec.shareAt = Date.now();
+    saveDaily(rec);
+    track('daily_share_unlock', { method: rec.shareMethod, lang: state.lang });
+    renderQuota();
+    return true;
+  }
+
+  function quotaSubKey(mode) {
+    return mode === 'free' ? 'quota.freeSub'
+      : mode === 'share' ? 'quota.shareSub'
+      : mode === 'extra' ? 'quota.extraSub'
+      : 'quota.doneSub';
+  }
+
+  function quotaHTML() {
+    var st = dailyStatus();
+    var orbs = '';
+    for (var i = 0; i < st.max; i++) orbs += '<span class="quota-orb' + (i < st.used ? ' is-on' : '') + '"></span>';
+    var action = '';
+    if (st.mode === 'share') {
+      action = '<button type="button" class="btn btn-gold btn-sm quota-btn" data-quota-action="share"><span aria-hidden="true">↗</span><span>' + esc(t('quota.shareBtn')) + '</span></button>';
+    } else if (st.mode === 'done') {
+      action = '<button type="button" class="btn btn-line btn-sm quota-btn" data-quota-action="unlock"><span>' + esc(t('quota.unlockBtn')) + '</span></button>';
+    }
+    return '<span class="quota-spirit" aria-hidden="true">' + spiritImg('fire') + '</span>' +
+      '<span class="quota-text"><b class="quota-count">' + esc(t('quota.count', { used: st.used, max: st.max })) + '</b>' +
+      '<span class="quota-sub">' + esc(t(quotaSubKey(st.mode))) + '</span></span>' +
+      '<span class="quota-orbs" aria-hidden="true">' + orbs + '</span>' + action;
+  }
+
+  function renderQuota() {
+    var st = dailyStatus();
+    ['#daily-quota-form', '#daily-quota-result'].forEach(function (sel) {
+      var el = $(sel);
+      if (!el) return;
+      el.setAttribute('data-mode', st.mode);
+      el.innerHTML = quotaHTML();
+    });
+    var lim = $('#daily-limit');
+    if (lim && !lim.hidden) renderDailyLimit();
+  }
+
+  function renderDailyLimit() {
+    var lim = $('#daily-limit');
+    if (!lim) return;
+    var st = dailyStatus();
+    if (st.canRead) { lim.hidden = true; lim.innerHTML = ''; return; }
+    var isShare = st.mode === 'share';
+    lim.setAttribute('data-mode', st.mode);
+    lim.innerHTML =
+      '<span class="daily-limit-spirit" aria-hidden="true">' + spiritImg(isShare ? 'fire' : 'water') + '</span>' +
+      '<h3 class="daily-limit-title">' + esc(t(isShare ? 'quota.limitShareTitle' : 'quota.limitDoneTitle')) + '</h3>' +
+      '<p class="daily-limit-body">' + esc(t(isShare ? 'quota.limitShareBody' : 'quota.limitDoneBody')) + '</p>' +
+      '<div class="daily-limit-actions">' +
+        '<button type="button" class="btn btn-gold" data-quota-action="' + (isShare ? 'share' : 'unlock') + '"><span>' + esc(t(isShare ? 'quota.limitShareBtn' : 'quota.limitDoneBtn')) + '</span></button>' +
+        '<button type="button" class="link-btn daily-limit-later" data-quota-action="dismiss">' + esc(t('quota.limitLater')) + '</button>' +
+      '</div>';
+    lim.hidden = false;
+  }
+
+  function showDailyLimit() {
+    renderDailyLimit();
+    var lim = $('#daily-limit');
+    if (lim && !lim.hidden && lim.scrollIntoView) {
+      setTimeout(function () { lim.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' }); }, 40);
+    }
+  }
+
+  function hideDailyLimit() {
+    var lim = $('#daily-limit');
+    if (lim) { lim.hidden = true; lim.innerHTML = ''; }
+  }
+
+  async function shareViaNativeOrCopy() {
+    var text = buildShareText();
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'SAJU. — Korean Four Pillars & Tarot', text: text });
+        return 'share';
+      } catch (err) {
+        if (err && err.name === 'AbortError') return 'aborted';
+      }
+    }
+    var ok = await copyText(text);
+    return ok ? 'clipboard' : null;
+  }
+
+  function afterShareSuccess(method, baseToastKey) {
+    if (!state.saju) return;
+    var dailyNew = unlockDailyShare(method);
+    var bonusNew = false;
+    if (!state.bonus.unlocked) { bonusNew = true; unlockBonus(method); }
+    if (dailyNew && bonusNew) showToast(t('quota.toastShareBoth'));
+    else if (dailyNew) showToast(t('quota.toastShareReading'));
+    else if (bonusNew) showToast(t(method === 'share' ? 'toast.bonusShared' : 'toast.bonusUnlocked'));
+    else if (baseToastKey) showToast(t(baseToastKey));
+  }
+
+  async function onQuotaShare() {
+    if (!state.saju) { showToast(t('quota.shareNeedChart')); return; }
+    extTrack('saju_share_clicked');
+    var method = await shareViaNativeOrCopy();
+    if (method === 'aborted') return;
+    if (!method) { showToast(t('toast.copyFail')); return; }
+    afterShareSuccess(method, 'quota.toastShareReading');
+  }
+
+  function initQuota() {
+    document.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-quota-action]') : null;
+      if (!btn) return;
+      var action = btn.getAttribute('data-quota-action');
+      if (action === 'share') onQuotaShare();
+      else if (action === 'unlock') onUnlockClick();
+      else if (action === 'dismiss') hideDailyLimit();
+    });
+  }
+
   var METRIC_ROWS = [
     ['page_view', 'metrics.visits'], ['saju_generate', 'metrics.gen'], ['tarot_draw', 'metrics.tarot'],
     ['share_download', 'metrics.share'], ['bonus_unlock', 'metrics.bonus'], ['paywall_view', 'metrics.paywall'],
-    ['unlock_click', 'metrics.unlock'], ['waitlist_submit', 'metrics.waitlist']
+    ['unlock_click', 'metrics.unlock'], ['waitlist_submit', 'metrics.waitlist'],
+    ['daily_share_unlock', 'metrics.shareUnlock'], ['daily_limit_hit', 'metrics.limitHit']
   ];
 
   function updateMetricsDrawer() {
@@ -530,12 +786,24 @@
     var dim = new Date(Date.UTC(input.year, input.month, 0)).getUTCDate();
     if (input.day > dim) { showFormError(t('form.errInvalid')); return; }
 
+    // v1.2 — daily quota: 1 free, +1 after sharing, max 2 per local day
+    var ds = dailyStatus();
+    if (!ds.canRead) {
+      showFormError('');
+      track('daily_limit_hit', { used: ds.used, mode: ds.mode, lang: state.lang });
+      extTrack('saju_daily_limit_hit');
+      showDailyLimit();
+      return;
+    }
+
     var res;
     try { res = E.computeSaju(input); }
     catch (err) { showFormError(t('form.errInvalid')); return; }
 
     state.saju = res;
     store(cfg.resultStorageKey, res);
+    consumeReading();
+    hideDailyLimit();
     syncBonusForSaju();
     renderSaju(res, { scroll: true });
     if (state.tarot.picks.length) renderTarotReadings();
@@ -543,6 +811,7 @@
       dm: res.dayMaster, hourKnown: res.hourKnown !== false && res.input.hourKnown,
       lang: state.lang, birthYear: res.input.year
     });
+    extTrack('saju_reading_completed');
   }
 
   /* ------------------------------------------------------------------ */
@@ -697,6 +966,8 @@
           '<p class="result-sub">' + esc(sub) + '</p>' +
         '</header>' +
 
+        '<div class="quota quota--result" id="daily-quota-result" data-mode="free"></div>' +
+
         '<div class="pillars" role="list" aria-label="Four pillars">' +
           pillarCard('year', res.pillars.year, res, false, false) +
           pillarCard('month', res.pillars.month, res, false, false) +
@@ -814,6 +1085,7 @@
     });
     observePaywall();
     renderBonus();
+    renderQuota();
 
     if (opts.scroll) {
       setTimeout(function () {
@@ -1187,6 +1459,7 @@
 
   async function onShareClick() {
     if (!state.saju) return;
+    extTrack('saju_share_clicked');
     var btn = $('#share-btn');
     var label = btn ? btn.querySelector('span') : null;
     if (btn) btn.disabled = true;
@@ -1194,8 +1467,7 @@
     try {
       var ok = await saveShareCard();
       if (ok) {
-        showToast(t('result.shareDone'));
-        if (!state.bonus.unlocked) unlockBonus('share_card');
+        afterShareSuccess('share_card', 'result.shareDone');
       } else {
         showToast(t('toast.shareFail'));
       }
@@ -1371,6 +1643,7 @@
     state.bonus.unlocked = true;
     try { localStorage.setItem(cfg.bonusStorageKey, JSON.stringify({ sig: sajuSig(state.saju), at: Date.now() })); } catch (e) {}
     track('bonus_unlock', { method: method, lang: state.lang });
+    extTrack('saju_bonus_unlocked');
     if (opts.instant || prefersReducedMotion()) {
       if (state.tarot.done) chooseBonus();
       renderBonus();
@@ -1387,37 +1660,23 @@
   async function onBonusShare() {
     if (!state.saju) { showToast(t('bonus.toastNeedChart')); return; }
     if (state.bonus.unlocked) return;
-    var text = buildShareText();
     track('bonus_share_click', { hasNativeShare: !!(navigator.share) });
-    var shared = false;
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: 'SAJU. — Korean Four Pillars & Tarot', text: text });
-        shared = true;
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-      }
-    }
-    if (shared) {
-      showToast(t('toast.bonusShared'));
-      unlockBonus('share');
-      return;
-    }
-    var ok = await copyText(text);
-    if (!ok) { showToast(t('toast.copyFail')); return; }
-    showToast(t('toast.bonusUnlocked'));
-    unlockBonus('clipboard');
+    extTrack('saju_share_clicked');
+    var method = await shareViaNativeOrCopy();
+    if (method === 'aborted') return;
+    if (!method) { showToast(t('toast.copyFail')); return; }
+    afterShareSuccess(method, 'toast.bonusShared');
   }
 
   async function onBonusSave() {
     if (!state.saju) { showToast(t('bonus.toastNeedChart')); return; }
     var btn = $('#bonus-save-btn');
     if (btn) btn.disabled = true;
+    extTrack('saju_share_clicked');
     try {
       var ok = await saveShareCard();
       if (ok) {
-        showToast(t('toast.bonusUnlocked'));
-        unlockBonus('share_card');
+        afterShareSuccess('share_card', 'toast.bonusUnlocked');
       } else {
         showToast(t('toast.shareFail'));
       }
@@ -1751,6 +2010,7 @@
       localStorage.setItem(cfg.waitlistStorageKey, JSON.stringify(list));
     } catch (ex) {}
     track('waitlist_submit', { endpoint: !!cfg.waitlistEndpoint, sent: sent });
+    extTrack('saju_waitlist_submit');
     if (btn) btn.disabled = false;
     if (labelSpan) labelSpan.textContent = t('modal.submit');
     var form = $('#waitlist-form');
@@ -1772,13 +2032,17 @@
 
   function boot() {
     applyStaticI18n();
+    initAnalytics();
     initForm();
     initLangButtons();
     initTarot();
     initBonus();
+    initQuota();
     initModal();
     initReveal();
     onScroll();
+    refreshDaily();
+    renderQuota();
     track('page_view', { lang: state.lang, ref: document.referrer || 'direct' });
 
     // restore last reading (localStorage) + share-to-unlock state for that chart
@@ -1802,6 +2066,9 @@
     resetTarot: resetTarot,
     unlockBonus: unlockBonus,
     renderBonus: renderBonus,
+    dailyStatus: dailyStatus,
+    refreshDaily: refreshDaily,
+    unlockDailyShare: unlockDailyShare,
     buildShareText: buildShareText,
     saveShareCard: saveShareCard,
     renderShareCardCanvas: renderShareCardCanvas,

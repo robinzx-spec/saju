@@ -1,8 +1,9 @@
-# SAJU. — 글로벌 K-사주 · 타로 영문 웹 (v1.1)
+# SAJU. — 글로벌 K-사주 · 타로 영문 웹 (v1.2)
 
 > **"Your birth, written in four pillars."**
 > 한국 사주팔자(四柱八字) + 타로 3장을 브라우저에서 즉시 해독하는 0원 실험작.
 > **v1.1**: 공유-해금 바이럴 루프(4번째 보너스 카드 *Secret 2027 Signal*) + 귀여운 오행 수호 정령 5종(목·화·토·금·수 “불꽃 블롭 5남매” — 투명 PNG 256×256, 5종 합계 약 230KB).
+> **v1.2**: 하루 사주 **1회 무료 + 결과 공유 시 1회 추가(최대 2회/일, 자정 리셋)** + **GoatCounter 방문자 집계**(0원·쿠키 없음·공개 대시보드 https://sajureading.goatcounter.com/).
 > 서버 없음 · 유료 API 없음 · 가입 없음 · 빌드 없음. `experiments/k-saju-global/` 폴더 하나가 곧 사이트입니다.
 
 ---
@@ -66,6 +67,8 @@ python3 experiments/k-saju-global/qa/run_qa.py
 | **공유-해금 보너스 카드 (v1.1)** | 3장 아래 **04 · Secret 2027 Signal / 2027 숨은 시그널** 잠긴 슬롯 → **Share & Unlock**(`navigator.share` 또는 결과 URL+요약 텍스트 클립보드 복사 + `Copied! Bonus card unlocked ✦` 토스트) 또는 **Save Share Card**(1080×1920 PNG 저장) → 봉인 해제 애니메이션 → 3장과 중복 없는 4번째 카드가 3D 플립으로 공개. 해금 상태는 `localStorage['saju_bonus_unlock_v1']`에 사주 서명과 함께 저장 → 같은 사주는 재방문 시 유지, 새 사주를 넣으면 다시 잠김 |
 | **오행 수호 정령 5종 (v1.1)** | “불꽃 블롭 5남매” — 목(새싹)·화(불꽃)·토(새싹 머리)·금(별 왕관)·수(물방울) 투명 PNG 256×256(원본 1024px `assets/spirits-blob/`에서 배경 `#0E1120` 제거·256px 최적화). 일간 아키타입 카드의 정령 메달리온(`Fire Spirit` / `화 정령`), 부족한 오행 강조 문구 옆 미니 아이콘, 해금된 4번째 보너스 타로 카드 문구 옆 미니 아이콘, 1080×1920 공유 카드 캔버스 원형 골드 링 메달리온에 표시(EN/KR) |
 | 프리미엄 | 블러 잠금 카드 3종(Full 2027 Report · Love Compatibility · 12-Month Timeline) → "Unlock Full Report — $2.99" → **결제 없이** Early Access 웨이트리스트 모달(이메일) |
+| **하루 2회 제한 + 공유 해금 (v1.2)** | 로컬 날짜(`YYYY-MM-DD`) 기준 하루 **기본 1회 무료**, 결과 공유(공유 카드 PNG 저장 · 네이티브 공유 · 링크 복사 중 아무거나) 시 **오늘 1회 추가 해금 = 최대 2회**. 입력 폼과 결과 상단에 `1/2 used · Share to unlock 1 more reading today · 2/2 done for today` 쿼타 칩(불꽃 블롭 + 2구슬) 표시, 2회 소진 후 시도하면 자정 리셋 안내 + `Unlock unlimited — $2.99` 웨이트리스트 모달 연결. 저장: `localStorage['saju_daily_v1']` (`{ date, used, shareUnlocked }`). 같은 공유 동작으로 v1.1 보너스 4번째 타로 카드도 함께 해금 |
+| **방문자 집계 (v1.2)** | GoatCounter 무료 호스팅(`sajureading.goatcounter.com`) — 쿠키 없음·배너 불필요·0원. `config.js`의 `analyticsEndpoint` / `analyticsScript`로 관리하며 비워 두면 꺼짐. 자동 페이지뷰 + 커스텀 이벤트 `saju_reading_completed`, `saju_share_clicked`, `saju_bonus_unlocked`, `saju_waitlist_submit`, `saju_daily_limit_hit`. 공개 대시보드: https://sajureading.goatcounter.com/ (푸터 Local metrics 드로어에도 링크) |
 | i18n | 영문 기본 + 한국어 전환 (정적 UI + 결과 콘텐츠 + 공유 카드 + 모달 전부 번역) |
 | 측정 | localStorage에 이벤트 카운트(방문·생성·타로·공유·페이월 노출·언락 클릭·웨이트리스트) → 푸터 **Local metrics** 또는 콘솔 `sajuMetrics()` |
 | 접근성/모션 | 시맨틱 폼·라벨, `aria-live`, 키보드 Esc로 모달 닫기, `prefers-reduced-motion` 대응 |
@@ -113,6 +116,12 @@ python3 experiments/k-saju-global/qa/run_qa.py
 ---
 
 ## 5. 로컬 지표 & 7일 검증 체크리스트
+
+### 방문자 집계 (v1.2 — GoatCounter)
+- 공개 대시보드: **https://sajureading.goatcounter.com/** (누구나 열람 가능, 로그인 불필요 — 2026-12-31 설정).
+- 사이트에는 `app.js`가 `config.js`의 `analyticsScript`(`https://gc.zgo.at/count.js`)를 `data-goatcounter=analyticsEndpoint`로 동적 삽입 — 쿠키·동의 배너 없음.
+- 이벤트: `saju_reading_completed`(사주 1회 완료) · `saju_share_clicked`(공유 클릭) · `saju_bonus_unlocked`(보너스 카드 해금) · `saju_waitlist_submit`(웨이트리스트 등록) · `saju_daily_limit_hit`(하루 한도 도달).
+- GoatCounter는 봇/클라우드 IP(AWS 등)·헤드리스 브라우저를 통계에서 제외하므로, QA 자동화의 테스트 핑은 200 응답은 받지만 대시보드 숫자에는 잡히지 않는다. 실제 방문자는 일반 브라우저에서 자동 집계됨.
 
 ### 지표 보는 법
 - 푸터 **Local metrics** 클릭 → 카운트 + 전환율(언락 클릭률 = 언락 클릭 ÷ 페이월 노출, 웨이트리스트 전환율 = 등록 ÷ 사주 생성) 표시.

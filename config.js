@@ -42,6 +42,21 @@ window.SAJU_CONFIG = {
   langStorageKey: 'saju_lang_v1',
   waitlistStorageKey: 'saju_waitlist_v1',
   bonusStorageKey: 'saju_bonus_unlock_v1',
+  dailyStorageKey: 'saju_daily_v1',
+
+  /* ---- daily readings: 1 free, +1 when the result is shared ------------- */
+  // Local date (YYYY-MM-DD) resets the count at midnight.
+  dailyFreeLimit: 1,
+  dailyMaxLimit: 2,
+
+  /* ---- visitor analytics (0원, cookie-less, no banner) ------------------ */
+  // GoatCounter hosted free plan. Public dashboard:
+  //   https://sajureading.goatcounter.com/
+  // Leave these empty strings to turn analytics off completely.
+  analyticsProvider: 'goatcounter',
+  analyticsSiteCode: 'sajureading',
+  analyticsEndpoint: 'https://sajureading.goatcounter.com/count',
+  analyticsScript: 'https://gc.zgo.at/count.js',
 
   /* ---- 7-day experiment ------------------------------------------------- */
   experimentStartedAt: '2026-12-29',

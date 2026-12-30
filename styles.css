@@ -927,6 +927,76 @@ button { font-family: inherit; }
   .lang-ko .bonus-title { font-size: 20px; }
 }
 
+/* ==========================================================================
+   v1.2 — DAILY READING QUOTA (1 free + 1 via share) & LIMIT NOTICE
+   ========================================================================== */
+.quota {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 14px;
+  max-width: 700px; margin: 0 auto; padding: 10px 18px 10px 11px;
+  border-radius: 999px; border: 1px solid var(--line-gold);
+  background: linear-gradient(135deg, rgba(255, 255, 255, .055), rgba(216, 184, 120, .05));
+  box-shadow: 0 18px 40px -28px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .07);
+  font-size: 13px; line-height: 1.35;
+}
+.quota--form { margin-bottom: 24px; }
+.quota--result { margin: -16px auto 30px; width: fit-content; max-width: 100%; }
+.quota-spirit {
+  display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%;
+  border: 1px solid var(--line-gold);
+  background: radial-gradient(circle at 40% 35%, rgba(240, 213, 158, .28), rgba(224, 102, 74, .12) 60%, transparent 75%);
+}
+.quota-spirit .spirit-img { width: 26px; height: 26px; }
+.quota-text { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; min-width: 0; }
+.quota-count {
+  font-size: 12px; font-weight: 800; letter-spacing: .08em;
+  color: var(--gold-bright); font-variant-numeric: tabular-nums;
+}
+.quota-sub { font-size: 13.5px; color: var(--cream-82); }
+.quota-orbs { display: inline-flex; gap: 5px; flex: none; }
+.quota-orb {
+  width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--gold-dim); background: transparent;
+  transition: background .3s, box-shadow .3s, border-color .3s;
+}
+.quota-orb.is-on { background: var(--gold-bright); border-color: var(--gold-bright); box-shadow: 0 0 10px 1px rgba(240, 213, 158, .65); }
+.quota-btn { flex: none; padding: 8px 15px; font-size: 12.5px; }
+.quota[data-mode="done"] { border-color: var(--line); }
+.quota[data-mode="done"] .quota-count { color: var(--cream-50); }
+.quota[data-mode="done"] .quota-orb.is-on { background: var(--gold-dim); border-color: var(--gold-dim); box-shadow: none; }
+.quota[data-mode="extra"] { border-color: rgba(147, 211, 167, .45); }
+.quota[data-mode="extra"] .quota-count { color: #a9e2bb; }
+.lang-ko .quota-count { letter-spacing: .04em; }
+.lang-ko .quota-sub { word-break: keep-all; font-size: 13px; }
+
+.daily-limit { max-width: 880px; margin: 22px auto 0; padding: 30px 34px 28px; text-align: center; }
+.daily-limit-spirit {
+  display: inline-grid; place-items: center; width: 58px; height: 58px; margin-bottom: 10px; border-radius: 50%;
+  border: 1px solid var(--line-gold); background: radial-gradient(circle, rgba(240, 213, 158, .22), transparent 72%);
+  box-shadow: 0 0 34px -10px rgba(240, 213, 158, .5);
+}
+.daily-limit-spirit .spirit-img { width: 44px; height: 44px; }
+.daily-limit[data-mode="share"] .daily-limit-spirit { box-shadow: 0 0 34px -10px rgba(224, 102, 74, .6); }
+.daily-limit-title { margin: 0 0 8px; font-family: var(--font-display); font-weight: 500; font-size: 32px; line-height: 1.12; }
+.lang-ko .daily-limit-title { font-size: 26px; line-height: 1.3; }
+.daily-limit-body { max-width: 520px; margin: 0 auto 20px; font-size: 14.5px; line-height: 1.7; color: var(--cream-70); }
+.lang-ko .daily-limit-body { font-size: 14px; word-break: keep-all; }
+.daily-limit-actions { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.daily-limit-later { font-size: 13px; color: var(--cream-50); text-decoration-color: rgba(242, 235, 219, .25); }
+
+.drawer-ext { margin: -8px 0 18px; font-size: 12.5px; }
+.drawer-ext a { color: var(--gold); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(216, 184, 120, .4); }
+.drawer-ext a:hover { color: var(--gold-bright); }
+
+@media (max-width: 640px) {
+  .quota { width: 100%; max-width: 100%; border-radius: 22px; padding: 12px 14px; gap: 8px 10px; }
+  .quota--result { margin: -6px auto 24px; }
+  .quota-text { flex: 1 1 60%; }
+  .quota-sub { font-size: 12.5px; }
+  .quota-btn { flex: 1 1 100%; width: 100%; }
+  .daily-limit { padding: 24px 18px 22px; border-radius: 22px; }
+  .daily-limit-title { font-size: 25px; }
+  .daily-limit-actions .btn { width: 100%; }
+}
+
 /* ---------- reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }

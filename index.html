@@ -174,6 +174,9 @@
           <span class="corner corner--bl" aria-hidden="true"></span>
           <span class="corner corner--br" aria-hidden="true"></span>
 
+          <!-- Today's reading quota: 1 free, +1 after sharing (rendered by app.js) -->
+          <div class="quota quota--form" id="daily-quota-form" data-mode="free"></div>
+
           <div class="form-grid form-grid--date">
             <label class="field">
               <span class="field-label" data-i18n="form.year">Year</span>
@@ -211,6 +214,9 @@
           </button>
           <p class="form-privacy" data-i18n="form.privacy">No email, no sign-up. Calculated locally in your browser.</p>
         </form>
+
+        <!-- Daily limit notice (rendered by app.js when both readings are used) -->
+        <div class="daily-limit glass-card" id="daily-limit" role="alert" hidden></div>
 
         <div id="result-root" hidden></div>
       </div>
@@ -274,7 +280,7 @@
         <div class="footer-links">
           <button type="button" id="metrics-btn" class="link-btn" data-i18n="footer.metrics">Local metrics</button>
           <span class="footer-dot" aria-hidden="true">·</span>
-          <span class="footer-ver" data-i18n="footer.version">v1.1 · 7-day experiment</span>
+          <span class="footer-ver" data-i18n="footer.version">v1.2 · 7-day experiment</span>
         </div>
       </div>
     </div>
@@ -316,8 +322,9 @@
       </button>
       <p class="eyebrow">Local only · localStorage</p>
       <h2 id="metrics-title" data-i18n="metrics.title">Local metrics — this browser</h2>
-      <p class="drawer-sub" data-i18n="metrics.sub">Everything is stored in localStorage only. Use these numbers during the 7-day test.</p>
+      <p class="drawer-sub" data-i18n="metrics.sub">Everything in this drawer is stored in localStorage only. Anonymous, cookie-less pageviews and events are counted on the public visitor dashboard.</p>
       <div id="metrics-list" class="metrics-list"></div>
+      <p class="drawer-ext"><a href="https://sajureading.goatcounter.com/" target="_blank" rel="noopener" data-i18n="metrics.extLink">All visitors — public dashboard ↗</a></p>
       <div class="drawer-actions">
         <button type="button" id="metrics-reset" class="btn btn-line btn-sm" data-i18n="metrics.reset">Reset counters</button>
         <button type="button" id="metrics-close-2" class="btn btn-gold btn-sm" data-i18n="metrics.close">Close</button>
