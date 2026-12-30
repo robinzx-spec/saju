@@ -260,6 +260,8 @@ python3 experiments/k-saju-global/qa/run_qa.py
 | **`v11-blob-desktop-archetype.png`**, `v11-blob-desktop-balance.png`, `v11-blob-desktop-bonus-revealed.png`, `v11-blob-mobile.png` | 불꽃 블롭 적용 후 데스크톱(일간 메달리온·부족 오행 콜아웃·보너스 카드) / 모바일 |
 | `v11-blob-qa-report.json`, `run_qa_v11_blob.py`, `make_spirits_opt.py` | 블롭 v1.1 QA 리포트 · 재현 스크립트 · 이미지 최적화 스크립트 |
 | `v11-qa-report.json`, `run_qa_v11.py` | v1.1(SVG 정령) 검증 리포트 · 재현 스크립트 (데모 생일 1995-05-15 10:00만 사용) |
+| `v12-qa-report.json`, `run_qa_v12_quota.py` | v1.2 로컬 QA(53개 항목: 1회차→차단→공유 해금→2회차→차단→자정 리셋, EN/KR, GoatCounter 핑) · 재현 스크립트 |
+| `v12-desktop-*.png`, `v12-mobile-*.png`, `v12-live-*.png` | v1.2 검수 스크린샷 (쿼타 칩 4상태 · 한도 안내 · 웨이트리스트 모달 · KR · 데스크톱/모바일/라이브) |
 
 ### v1.1.1 불꽃 블롭 QA (`run_qa_v11_blob.py`, 데모 생일 `1995-05-15 10:00`만 사용)
 
