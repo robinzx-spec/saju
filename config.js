@@ -44,6 +44,12 @@ window.SAJU_CONFIG = {
   bonusStorageKey: 'saju_bonus_unlock_v1',
   dailyStorageKey: 'saju_daily_v1',
 
+  /* ---- v1.3 Pet Saju 🐾 (separate last-reading + bonus records) --------- */
+  petStorageKey: 'saju_last_pet_v1',
+  petBonusStorageKey: 'saju_bonus_unlock_pet_v1',
+  petModeUrl: '?mode=pet',
+  petCardUrl: 'robinzx-spec.github.io/saju/?mode=pet',
+
   /* ---- daily readings: 1 free, +1 when the result is shared ------------- */
   // Local date (YYYY-MM-DD) resets the count at midnight.
   dailyFreeLimit: 1,

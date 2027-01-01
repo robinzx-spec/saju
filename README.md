@@ -1,9 +1,10 @@
-# SAJU. — 글로벌 K-사주 · 타로 영문 웹 (v1.2)
+# SAJU. — 글로벌 K-사주 · 타로 영문 웹 (v1.3 · Pet Saju 🐾)
 
 > **"Your birth, written in four pillars."**
 > 한국 사주팔자(四柱八字) + 타로 3장을 브라우저에서 즉시 해독하는 0원 실험작.
 > **v1.1**: 공유-해금 바이럴 루프(4번째 보너스 카드 *Secret 2027 Signal*) + 귀여운 오행 수호 정령 5종(목·화·토·금·수 “불꽃 블롭 5남매” — 투명 PNG 256×256, 5종 합계 약 230KB).
 > **v1.2**: 하루 사주 **1회 무료 + 결과 공유 시 1회 추가(최대 2회/일, 자정 리셋)** + **GoatCounter 방문자 집계**(0원·쿠키 없음·공개 대시보드 https://sajureading.goatcounter.com/).
+> **v1.3**: **Pet Saju 🐾** — 같은 만세력 엔진으로 강아지·고양이 사주를 읽는 모드 추가(`Human` / `Pet 🐾` 탭, `?mode=pet` 또는 `#pet` 직접 열기, 강아지·고양이×오행별 기질 번역, 2027 정미년 한 줄 운세 + 집사 케어 노트 4종, 1080×1920 펫 공유 카드 PNG, 무료 2회/일 쿼타·공유 해금·보너스 4번째 타로 카드는 사람 사주와 공유).
 > 서버 없음 · 유료 API 없음 · 가입 없음 · 빌드 없음. `experiments/k-saju-global/` 폴더 하나가 곧 사이트입니다.
 
 ---
@@ -12,16 +13,17 @@
 
 ```
 experiments/k-saju-global/
-├── index.html          마크업 (랜딩 · 사주 폼 · 결과 · 타로 · 모달 · 지표 드로어)
-├── styles.css          디자인 시스템 전체 (달빛·먹빛·금장, 모바일 390px 대응)
-├── app.js              UI · i18n(EN/KO) · 결과 렌더 · Canvas 공유 카드 · 타로 · 모달 · 로컬 지표
+├── index.html          마크업 (랜딩 · 모드 탭 · 사주/펫 폼 · 결과 · 타로 · 모달 · 지표 드로어)
+├── styles.css          디자인 시스템 전체 (달빛·먹빛·금장, 모바일 390px 대응, v1.3 펫 모드 스타일 포함)
+├── app.js              UI · i18n(EN/KO) · 결과 렌더 · Canvas 공유 카드 · 타로 · 모달 · 로컬 지표 · Pet Saju 모드/렌더/공유 카드
 ├── saju-engine.js      만세력 계산 엔진 + 일간 10종 아키타입/2027 운세 콘텐츠 (의존성 0)
+├── pet-data.js         ★ v1.3 Pet Saju 콘텐츠 EN/KO — 강아지·고양이×오행별 기질(persona) · 2027 Fire Goat 한 줄 운세 · 집사 케어 팁 4종 · 일간 10종 한 줄
 ├── tarot-data.js       메이저 아르카나 22장 (직접 그린 SVG 아트 + 정/역방향 의미 EN/KO)
 ├── element-spirits.js  ★ v1.1 오행 수호 정령 5종 (불꽃 블롭 PNG 태그 · 공유 카드용 경로 · 인라인 SVG 폴백)
 ├── assets/spirits/     ★ v1.1 불꽃 블롭 5남매 투명 PNG 256×256 (wood · fire · earth · metal · water, 합계 약 230KB)
-├── config.js           ★ 바깥과 통하는 모든 설정 한 곳 (가격 · 결제 링크 · 웨이트리스트 폼 · 문구)
+├── config.js           ★ 바깥과 통하는 모든 설정 한 곳 (가격 · 결제 링크 · 웨이트리스트 폼 · 문구 · v1.3 펫 저장 키/URL)
 ├── fonts/              셀프 호스팅 폰트 (OFL) — Cormorant Garamond · Manrope · Gowun Batang · Noto Sans/Serif KR
-└── qa/                 실제 브라우저 QA 스크린샷 + 공유 카드 PNG + 재현 스크립트(run_qa.py) + qa-report.json
+└── qa/                 실제 브라우저 QA 스크린샷 + 공유 카드 PNG + 재현 스크립트(run_qa_v13_pet.py, run_live_qa_v13_pet.py) + pet-saju-qa-report.json
 ```
 
 전체 용량(폰트 포함) **약 1.3MB**, 외부 요청 0건(폰트·이미지 전부 로컬, 22장 카드 아트는 인라인 SVG, 오행 정령은 `assets/spirits/`의 256×256 PNG).
